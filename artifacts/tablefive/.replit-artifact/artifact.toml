@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "TableFive"
+description = "Multi-vendor food marketplace for South Africa where customers browse independent food vendors and customise meals, with separate vendor and administrator areas."
+version = "1.0.0"
+id = "artifacts/tablefive"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22746
+
+[services.development]
+run = "pnpm --filter @workspace/tablefive run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/tablefive", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/tablefive/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22746"
+BASE_PATH = "/"

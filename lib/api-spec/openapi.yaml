@@ -1,0 +1,326 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: marketplace
+  - name: account
+  - name: admin
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+  /marketplace/home:
+    get:
+      operationId: getMarketplaceHome
+      tags: [marketplace]
+      responses:
+        "200":
+          description: Homepage content
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarketplaceHome" }
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [marketplace]
+      responses:
+        "200":
+          description: Marketplace categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Category" }
+  /vendors:
+    get:
+      operationId: listVendors
+      tags: [marketplace]
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200":
+          description: Approved vendors
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Vendor" }
+  /vendors/{slug}:
+    get:
+      operationId: getVendor
+      tags: [marketplace]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Vendor storefront
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorStorefront" }
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiErrorBody" }
+  /products:
+    get:
+      operationId: listProducts
+      tags: [marketplace]
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: category, in: query, description: Category slug, schema: { type: string } }
+        - { name: dietary, in: query, schema: { type: string } }
+        - { name: maxPriceCents, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200":
+          description: Products
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Product" }
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [marketplace]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Product with customisation options
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductDetail" }
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiErrorBody" }
+  /me:
+    get:
+      operationId: getMe
+      tags: [account]
+      responses:
+        "200":
+          description: The signed-in user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiErrorBody" }
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      responses:
+        "200":
+          description: Platform counts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOverview" }
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiErrorBody" }
+  /admin/users:
+    get:
+      operationId: listUsers
+      tags: [admin]
+      responses:
+        "200":
+          description: Registered users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/User" }
+  /admin/users/{id}/role:
+    patch:
+      operationId: updateUserRole
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoleChange" }
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400":
+          description: Not allowed (for example changing your own role)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiErrorBody" }
+  /admin/audit-log:
+    get:
+      operationId: listAuditLog
+      tags: [admin]
+      responses:
+        "200":
+          description: Recent sensitive admin actions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AuditEntry" }
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+    ApiErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    Category:
+      type: object
+      required: [id, name, slug, parentId, productCount]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        parentId: { type: ["integer", "null"] }
+        productCount: { type: integer }
+    Vendor:
+      type: object
+      required: [id, slug, name, description, businessType, area, logoUrl, coverUrl, opensAt, closesAt, isOpen, prepMinutes, offersDelivery, offersCollection, deliveryFeeCents, productCount, isSample]
+      properties:
+        id: { type: integer }
+        slug: { type: string }
+        name: { type: string }
+        description: { type: string }
+        businessType: { type: string }
+        area: { type: string }
+        logoUrl: { type: ["string", "null"] }
+        coverUrl: { type: ["string", "null"] }
+        opensAt: { type: string, description: "HH:MM, South African time" }
+        closesAt: { type: string }
+        isOpen: { type: boolean }
+        prepMinutes: { type: integer }
+        offersDelivery: { type: boolean }
+        offersCollection: { type: boolean }
+        deliveryFeeCents: { type: integer }
+        productCount: { type: integer }
+        isSample: { type: boolean, description: "Demonstration listing, not a real business" }
+    Product:
+      type: object
+      required: [id, name, description, imageUrl, basePriceCents, promoPriceCents, isAvailable, prepMinutes, dietary, categoryName, vendorName, vendorSlug, isSample]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+        imageUrl: { type: ["string", "null"] }
+        basePriceCents: { type: integer }
+        promoPriceCents: { type: ["integer", "null"] }
+        isAvailable: { type: boolean }
+        prepMinutes: { type: integer }
+        dietary: { type: array, items: { type: string } }
+        categoryName: { type: string }
+        vendorName: { type: string }
+        vendorSlug: { type: string }
+        isSample: { type: boolean }
+    ModifierOption:
+      type: object
+      required: [id, name, priceDeltaCents, isDefault, isAvailable]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        priceDeltaCents: { type: integer }
+        isDefault: { type: boolean }
+        isAvailable: { type: boolean }
+    ModifierGroup:
+      type: object
+      required: [id, name, description, minSelect, maxSelect, options]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        minSelect: { type: integer, description: "0 means optional" }
+        maxSelect: { type: integer, description: "1 means single choice" }
+        options: { type: array, items: { $ref: "#/components/schemas/ModifierOption" } }
+    ProductDetail:
+      type: object
+      required: [product, ingredients, allergens, portionInfo, modifierGroups]
+      properties:
+        product: { $ref: "#/components/schemas/Product" }
+        ingredients: { type: array, items: { type: string } }
+        allergens: { type: array, items: { type: string } }
+        portionInfo: { type: ["string", "null"] }
+        modifierGroups: { type: array, items: { $ref: "#/components/schemas/ModifierGroup" } }
+    VendorStorefront:
+      type: object
+      required: [vendor, products]
+      properties:
+        vendor: { $ref: "#/components/schemas/Vendor" }
+        products: { type: array, items: { $ref: "#/components/schemas/Product" } }
+    MarketplaceHome:
+      type: object
+      required: [featuredVendors, featuredProducts, specialOffers, newVendors]
+      properties:
+        featuredVendors: { type: array, items: { $ref: "#/components/schemas/Vendor" } }
+        featuredProducts: { type: array, items: { $ref: "#/components/schemas/Product" } }
+        specialOffers: { type: array, items: { $ref: "#/components/schemas/Product" } }
+        newVendors: { type: array, items: { $ref: "#/components/schemas/Vendor" } }
+    Role:
+      type: string
+      enum: [customer, vendor, admin]
+    User:
+      type: object
+      required: [id, email, name, role, createdAt]
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: ["string", "null"] }
+        role: { $ref: "#/components/schemas/Role" }
+        createdAt: { type: string, format: date-time }
+    RoleChange:
+      type: object
+      required: [role]
+      properties:
+        role: { $ref: "#/components/schemas/Role" }
+    AdminOverview:
+      type: object
+      required: [customers, vendorUsers, admins, approvedStores, products, categories, sampleStores]
+      properties:
+        customers: { type: integer }
+        vendorUsers: { type: integer }
+        admins: { type: integer }
+        approvedStores: { type: integer }
+        products: { type: integer }
+        categories: { type: integer }
+        sampleStores: { type: integer }
+    AuditEntry:
+      type: object
+      required: [id, actorEmail, action, detail, createdAt]
+      properties:
+        id: { type: integer }
+        actorEmail: { type: string }
+        action: { type: string }
+        detail: { type: string }
+        createdAt: { type: string, format: date-time }
