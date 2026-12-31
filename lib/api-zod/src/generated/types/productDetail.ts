@@ -9,6 +9,8 @@ import type { ModifierGroup } from './modifierGroup';
 import type { Product } from './product';
 
 export interface ProductDetail {
+  /** Additional photographs */
+  images: string[];
   product: Product;
   ingredients: string[];
   allergens: string[];

@@ -3,7 +3,8 @@ import type { Product, Vendor } from "@workspace/api-client-react";
 export const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 export function assetUrl(path: string): string {
-  if (/^(https?:|data:|blob:)/.test(path)) return path;
+  // Uploaded photos come from the API, which is not under the web app's base path.
+  if (/^(https?:|data:|blob:|\/api\/)/.test(path)) return path;
   return `${basePath}${path.startsWith("/") ? "" : "/"}${path}`;
 }
 

@@ -17,6 +17,7 @@ import HomePage from "@/pages/home";
 import NotFound from "@/pages/not-found";
 import ProductPage from "@/pages/product";
 import VendorInfoPage from "@/pages/vendor-info";
+import VendorMenuPage from "@/pages/vendor-menu";
 import VendorStorefrontPage from "@/pages/vendor-storefront";
 
 const queryClient = new QueryClient({
@@ -182,6 +183,7 @@ function ClerkProviderWithRoutes() {
                 <Route path="/sign-up/*?" component={SignUpPage} />
                 <Route path="/account" component={AccountPage} />
                 <Route path="/vendor" component={VendorInfoPage} />
+                <Route path="/vendor/menu" component={VendorMenuPage} />
                 <Route path="/admin" component={AdminPage} />
                 <Route component={NotFound} />
               </Switch>

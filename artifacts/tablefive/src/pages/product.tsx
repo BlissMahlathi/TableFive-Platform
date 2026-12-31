@@ -132,7 +132,9 @@ function Group({ group: g, picked, onChange }: { group: ModifierGroup; picked: n
 }
 
 function Builder({ detail }: { detail: ProductDetail }) {
-  const { product: p, ingredients, allergens, portionInfo, modifierGroups } = detail;
+  const { product: p, ingredients, allergens, portionInfo, modifierGroups, images } = detail;
+  const photos = [p.imageUrl, ...images].filter((url): url is string => !!url);
+  const [photo, setPhoto] = useState(0);
   const [picks, setPicks] = useState<Picks>(() => defaultPicks(modifierGroups));
   const [quantity, setQuantity] = useState(1);
 
@@ -159,8 +161,18 @@ function Builder({ detail }: { detail: ProductDetail }) {
           <ArrowLeft className="size-4" aria-hidden="true" /> {p.vendorName}
         </Link>
         <div className="tray-edge aspect-[1/1] max-h-[62dvh] w-full overflow-hidden lg:aspect-[4/5] lg:max-h-[calc(100dvh-10rem)] lg:rounded-t-[2rem]">
-          <Photo src={p.imageUrl} alt={p.name} tone={p.id} eager className="size-full" />
+          <Photo src={photos[photo] ?? null} alt={p.name} tone={p.id} eager className="size-full" />
         </div>
+        {photos.length > 1 ? (
+          <div className="rail gap-2 px-5 pt-5 lg:px-0" role="group" aria-label="Photos">
+            {photos.map((url, i) => (
+              <button key={url} type="button" aria-label={`Show photo ${i + 1}`} aria-pressed={photo === i} onClick={() => setPhoto(i)}
+                className={cn("size-16 overflow-hidden rounded-xl border-2", photo === i ? "border-ink" : "border-transparent")}>
+                <Photo src={url} alt="" tone={p.id} className="size-full" />
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className="px-5 pt-9 md:mx-auto md:max-w-2xl lg:mx-0 lg:max-w-none lg:px-0 lg:pt-0">

@@ -28,16 +28,22 @@ import type {
   AdminOverview,
   ApiErrorBody,
   AuditEntry,
+  Availability,
   Category,
+  CategoryInput,
+  CategoryOrder,
   HealthStatus,
   ListProductsParams,
   ListVendorsParams,
   MarketplaceHome,
+  ModifierGroupInput,
   Product,
   ProductDetail,
+  ProductInput,
   RoleChange,
   User,
   Vendor,
+  VendorMenu,
   VendorStorefront
 } from './api.schemas';
 
@@ -1204,4 +1210,851 @@ export function useListAuditLog<TData = Awaited<ReturnType<typeof listAuditLog>>
 
 
 
+
+export const getGetVendorMenuUrl = () => {
+
+
+
+
+  return `/api/vendor/menu`
+}
+
+export const getVendorMenu = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getGetVendorMenuUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorMenuQueryKey = () => {
+    return [
+    `/api/vendor/menu`
+    ] as const;
+    }
+
+
+export const getGetVendorMenuQueryOptions = <TData = Awaited<ReturnType<typeof getVendorMenu>>, TError = ErrorType<ApiErrorBody>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorMenu>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorMenuQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorMenu>>> = ({ signal }) => getVendorMenu({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorMenu>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorMenuQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorMenu>>>
+export type GetVendorMenuQueryError = ErrorType<ApiErrorBody>
+
+
+export function useGetVendorMenu<TData = Awaited<ReturnType<typeof getVendorMenu>>, TError = ErrorType<ApiErrorBody>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorMenu>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorMenu>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorMenu>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorMenu<TData = Awaited<ReturnType<typeof getVendorMenu>>, TError = ErrorType<ApiErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorMenu>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorMenu>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorMenu>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorMenu<TData = Awaited<ReturnType<typeof getVendorMenu>>, TError = ErrorType<ApiErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorMenu>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorMenu<TData = Awaited<ReturnType<typeof getVendorMenu>>, TError = ErrorType<ApiErrorBody>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorMenu>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorMenuQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateVendorCategoryUrl = () => {
+
+
+
+
+  return `/api/vendor/categories`
+}
+
+export const createVendorCategory = async (categoryInput: CategoryInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getCreateVendorCategoryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(categoryInput)
+  }
+);}
+
+
+
+
+
+export const getCreateVendorCategoryMutationKey = () => ['createVendorCategory'] as const;
+
+export const getCreateVendorCategoryMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendorCategory>>, TError,CreateVendorCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createVendorCategory>>, TError,CreateVendorCategoryMutationVariables, TContext> => {
+
+const mutationKey = getCreateVendorCategoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVendorCategory>>, CreateVendorCategoryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createVendorCategory(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateVendorCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof createVendorCategory>>>
+    export type CreateVendorCategoryMutationBody = BodyType<CategoryInput>
+    export type CreateVendorCategoryMutationError = ErrorType<ApiErrorBody>
+    export type CreateVendorCategoryMutationVariables = {data: BodyType<CategoryInput>}
+
+    export const useCreateVendorCategory = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendorCategory>>, TError,CreateVendorCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createVendorCategory>>,
+        TError,
+        CreateVendorCategoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateVendorCategoryMutationOptions(options), queryClient);
+    }
+
+export const getReorderVendorCategoriesUrl = () => {
+
+
+
+
+  return `/api/vendor/categories/order`
+}
+
+export const reorderVendorCategories = async (categoryOrder: CategoryOrder, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getReorderVendorCategoriesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(categoryOrder)
+  }
+);}
+
+
+
+
+
+export const getReorderVendorCategoriesMutationKey = () => ['reorderVendorCategories'] as const;
+
+export const getReorderVendorCategoriesMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderVendorCategories>>, TError,ReorderVendorCategoriesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reorderVendorCategories>>, TError,ReorderVendorCategoriesMutationVariables, TContext> => {
+
+const mutationKey = getReorderVendorCategoriesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reorderVendorCategories>>, ReorderVendorCategoriesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reorderVendorCategories(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReorderVendorCategoriesMutationResult = NonNullable<Awaited<ReturnType<typeof reorderVendorCategories>>>
+    export type ReorderVendorCategoriesMutationBody = BodyType<CategoryOrder>
+    export type ReorderVendorCategoriesMutationError = ErrorType<ApiErrorBody>
+    export type ReorderVendorCategoriesMutationVariables = {data: BodyType<CategoryOrder>}
+
+    export const useReorderVendorCategories = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderVendorCategories>>, TError,ReorderVendorCategoriesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reorderVendorCategories>>,
+        TError,
+        ReorderVendorCategoriesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReorderVendorCategoriesMutationOptions(options), queryClient);
+    }
+
+export const getUpdateVendorCategoryUrl = (id: number,) => {
+
+
+
+
+  return `/api/vendor/categories/${id}`
+}
+
+export const updateVendorCategory = async (id: number,
+    categoryInput: CategoryInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getUpdateVendorCategoryUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(categoryInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateVendorCategoryMutationKey = () => ['updateVendorCategory'] as const;
+
+export const getUpdateVendorCategoryMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorCategory>>, TError,UpdateVendorCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVendorCategory>>, TError,UpdateVendorCategoryMutationVariables, TContext> => {
+
+const mutationKey = getUpdateVendorCategoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVendorCategory>>, UpdateVendorCategoryMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateVendorCategory(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVendorCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof updateVendorCategory>>>
+    export type UpdateVendorCategoryMutationBody = BodyType<CategoryInput>
+    export type UpdateVendorCategoryMutationError = ErrorType<ApiErrorBody>
+    export type UpdateVendorCategoryMutationVariables = {id: number;data: BodyType<CategoryInput>}
+
+    export const useUpdateVendorCategory = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorCategory>>, TError,UpdateVendorCategoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateVendorCategory>>,
+        TError,
+        UpdateVendorCategoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateVendorCategoryMutationOptions(options), queryClient);
+    }
+
+export const getCreateVendorProductUrl = () => {
+
+
+
+
+  return `/api/vendor/products`
+}
+
+export const createVendorProduct = async (productInput: ProductInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getCreateVendorProductUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(productInput)
+  }
+);}
+
+
+
+
+
+export const getCreateVendorProductMutationKey = () => ['createVendorProduct'] as const;
+
+export const getCreateVendorProductMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendorProduct>>, TError,CreateVendorProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createVendorProduct>>, TError,CreateVendorProductMutationVariables, TContext> => {
+
+const mutationKey = getCreateVendorProductMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVendorProduct>>, CreateVendorProductMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createVendorProduct(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateVendorProductMutationResult = NonNullable<Awaited<ReturnType<typeof createVendorProduct>>>
+    export type CreateVendorProductMutationBody = BodyType<ProductInput>
+    export type CreateVendorProductMutationError = ErrorType<ApiErrorBody>
+    export type CreateVendorProductMutationVariables = {data: BodyType<ProductInput>}
+
+    export const useCreateVendorProduct = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendorProduct>>, TError,CreateVendorProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createVendorProduct>>,
+        TError,
+        CreateVendorProductMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateVendorProductMutationOptions(options), queryClient);
+    }
+
+export const getUpdateVendorProductUrl = (id: number,) => {
+
+
+
+
+  return `/api/vendor/products/${id}`
+}
+
+export const updateVendorProduct = async (id: number,
+    productInput: ProductInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getUpdateVendorProductUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(productInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateVendorProductMutationKey = () => ['updateVendorProduct'] as const;
+
+export const getUpdateVendorProductMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorProduct>>, TError,UpdateVendorProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVendorProduct>>, TError,UpdateVendorProductMutationVariables, TContext> => {
+
+const mutationKey = getUpdateVendorProductMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVendorProduct>>, UpdateVendorProductMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateVendorProduct(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVendorProductMutationResult = NonNullable<Awaited<ReturnType<typeof updateVendorProduct>>>
+    export type UpdateVendorProductMutationBody = BodyType<ProductInput>
+    export type UpdateVendorProductMutationError = ErrorType<ApiErrorBody>
+    export type UpdateVendorProductMutationVariables = {id: number;data: BodyType<ProductInput>}
+
+    export const useUpdateVendorProduct = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorProduct>>, TError,UpdateVendorProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateVendorProduct>>,
+        TError,
+        UpdateVendorProductMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateVendorProductMutationOptions(options), queryClient);
+    }
+
+export const getDeleteVendorProductUrl = (id: number,) => {
+
+
+
+
+  return `/api/vendor/products/${id}`
+}
+
+export const deleteVendorProduct = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getDeleteVendorProductUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteVendorProductMutationKey = () => ['deleteVendorProduct'] as const;
+
+export const getDeleteVendorProductMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVendorProduct>>, TError,DeleteVendorProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteVendorProduct>>, TError,DeleteVendorProductMutationVariables, TContext> => {
+
+const mutationKey = getDeleteVendorProductMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteVendorProduct>>, DeleteVendorProductMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteVendorProduct(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteVendorProductMutationResult = NonNullable<Awaited<ReturnType<typeof deleteVendorProduct>>>
+
+    export type DeleteVendorProductMutationError = ErrorType<ApiErrorBody>
+    export type DeleteVendorProductMutationVariables = {id: number}
+
+    export const useDeleteVendorProduct = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVendorProduct>>, TError,DeleteVendorProductMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteVendorProduct>>,
+        TError,
+        DeleteVendorProductMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteVendorProductMutationOptions(options), queryClient);
+    }
+
+export const getSetVendorProductAvailabilityUrl = (id: number,) => {
+
+
+
+
+  return `/api/vendor/products/${id}/availability`
+}
+
+export const setVendorProductAvailability = async (id: number,
+    availability: Availability, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getSetVendorProductAvailabilityUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(availability)
+  }
+);}
+
+
+
+
+
+export const getSetVendorProductAvailabilityMutationKey = () => ['setVendorProductAvailability'] as const;
+
+export const getSetVendorProductAvailabilityMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setVendorProductAvailability>>, TError,SetVendorProductAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setVendorProductAvailability>>, TError,SetVendorProductAvailabilityMutationVariables, TContext> => {
+
+const mutationKey = getSetVendorProductAvailabilityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setVendorProductAvailability>>, SetVendorProductAvailabilityMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setVendorProductAvailability(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetVendorProductAvailabilityMutationResult = NonNullable<Awaited<ReturnType<typeof setVendorProductAvailability>>>
+    export type SetVendorProductAvailabilityMutationBody = BodyType<Availability>
+    export type SetVendorProductAvailabilityMutationError = ErrorType<ApiErrorBody>
+    export type SetVendorProductAvailabilityMutationVariables = {id: number;data: BodyType<Availability>}
+
+    export const useSetVendorProductAvailability = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setVendorProductAvailability>>, TError,SetVendorProductAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setVendorProductAvailability>>,
+        TError,
+        SetVendorProductAvailabilityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetVendorProductAvailabilityMutationOptions(options), queryClient);
+    }
+
+export const getCreateVendorModifierGroupUrl = () => {
+
+
+
+
+  return `/api/vendor/modifier-groups`
+}
+
+export const createVendorModifierGroup = async (modifierGroupInput: ModifierGroupInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getCreateVendorModifierGroupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(modifierGroupInput)
+  }
+);}
+
+
+
+
+
+export const getCreateVendorModifierGroupMutationKey = () => ['createVendorModifierGroup'] as const;
+
+export const getCreateVendorModifierGroupMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendorModifierGroup>>, TError,CreateVendorModifierGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createVendorModifierGroup>>, TError,CreateVendorModifierGroupMutationVariables, TContext> => {
+
+const mutationKey = getCreateVendorModifierGroupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVendorModifierGroup>>, CreateVendorModifierGroupMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createVendorModifierGroup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateVendorModifierGroupMutationResult = NonNullable<Awaited<ReturnType<typeof createVendorModifierGroup>>>
+    export type CreateVendorModifierGroupMutationBody = BodyType<ModifierGroupInput>
+    export type CreateVendorModifierGroupMutationError = ErrorType<ApiErrorBody>
+    export type CreateVendorModifierGroupMutationVariables = {data: BodyType<ModifierGroupInput>}
+
+    export const useCreateVendorModifierGroup = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendorModifierGroup>>, TError,CreateVendorModifierGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createVendorModifierGroup>>,
+        TError,
+        CreateVendorModifierGroupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateVendorModifierGroupMutationOptions(options), queryClient);
+    }
+
+export const getUpdateVendorModifierGroupUrl = (id: number,) => {
+
+
+
+
+  return `/api/vendor/modifier-groups/${id}`
+}
+
+export const updateVendorModifierGroup = async (id: number,
+    modifierGroupInput: ModifierGroupInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getUpdateVendorModifierGroupUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(modifierGroupInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateVendorModifierGroupMutationKey = () => ['updateVendorModifierGroup'] as const;
+
+export const getUpdateVendorModifierGroupMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorModifierGroup>>, TError,UpdateVendorModifierGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVendorModifierGroup>>, TError,UpdateVendorModifierGroupMutationVariables, TContext> => {
+
+const mutationKey = getUpdateVendorModifierGroupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVendorModifierGroup>>, UpdateVendorModifierGroupMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateVendorModifierGroup(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVendorModifierGroupMutationResult = NonNullable<Awaited<ReturnType<typeof updateVendorModifierGroup>>>
+    export type UpdateVendorModifierGroupMutationBody = BodyType<ModifierGroupInput>
+    export type UpdateVendorModifierGroupMutationError = ErrorType<ApiErrorBody>
+    export type UpdateVendorModifierGroupMutationVariables = {id: number;data: BodyType<ModifierGroupInput>}
+
+    export const useUpdateVendorModifierGroup = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorModifierGroup>>, TError,UpdateVendorModifierGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateVendorModifierGroup>>,
+        TError,
+        UpdateVendorModifierGroupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateVendorModifierGroupMutationOptions(options), queryClient);
+    }
+
+export const getDeleteVendorModifierGroupUrl = (id: number,) => {
+
+
+
+
+  return `/api/vendor/modifier-groups/${id}`
+}
+
+export const deleteVendorModifierGroup = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getDeleteVendorModifierGroupUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteVendorModifierGroupMutationKey = () => ['deleteVendorModifierGroup'] as const;
+
+export const getDeleteVendorModifierGroupMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVendorModifierGroup>>, TError,DeleteVendorModifierGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteVendorModifierGroup>>, TError,DeleteVendorModifierGroupMutationVariables, TContext> => {
+
+const mutationKey = getDeleteVendorModifierGroupMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteVendorModifierGroup>>, DeleteVendorModifierGroupMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteVendorModifierGroup(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteVendorModifierGroupMutationResult = NonNullable<Awaited<ReturnType<typeof deleteVendorModifierGroup>>>
+
+    export type DeleteVendorModifierGroupMutationError = ErrorType<ApiErrorBody>
+    export type DeleteVendorModifierGroupMutationVariables = {id: number}
+
+    export const useDeleteVendorModifierGroup = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVendorModifierGroup>>, TError,DeleteVendorModifierGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteVendorModifierGroup>>,
+        TError,
+        DeleteVendorModifierGroupMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteVendorModifierGroupMutationOptions(options), queryClient);
+    }
+
+export const getSetVendorOptionAvailabilityUrl = (id: number,) => {
+
+
+
+
+  return `/api/vendor/modifier-options/${id}/availability`
+}
+
+export const setVendorOptionAvailability = async (id: number,
+    availability: Availability, options?: Parameters<typeof customFetch>[1]): Promise<VendorMenu> => {
+
+  return customFetch<VendorMenu>(getSetVendorOptionAvailabilityUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(availability)
+  }
+);}
+
+
+
+
+
+export const getSetVendorOptionAvailabilityMutationKey = () => ['setVendorOptionAvailability'] as const;
+
+export const getSetVendorOptionAvailabilityMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setVendorOptionAvailability>>, TError,SetVendorOptionAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setVendorOptionAvailability>>, TError,SetVendorOptionAvailabilityMutationVariables, TContext> => {
+
+const mutationKey = getSetVendorOptionAvailabilityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setVendorOptionAvailability>>, SetVendorOptionAvailabilityMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setVendorOptionAvailability(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetVendorOptionAvailabilityMutationResult = NonNullable<Awaited<ReturnType<typeof setVendorOptionAvailability>>>
+    export type SetVendorOptionAvailabilityMutationBody = BodyType<Availability>
+    export type SetVendorOptionAvailabilityMutationError = ErrorType<ApiErrorBody>
+    export type SetVendorOptionAvailabilityMutationVariables = {id: number;data: BodyType<Availability>}
+
+    export const useSetVendorOptionAvailability = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setVendorOptionAvailability>>, TError,SetVendorOptionAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setVendorOptionAvailability>>,
+        TError,
+        SetVendorOptionAvailabilityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetVendorOptionAvailabilityMutationOptions(options), queryClient);
+    }
 

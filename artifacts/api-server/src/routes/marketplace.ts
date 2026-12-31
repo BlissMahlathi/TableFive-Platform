@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
   categoriesTable, db, modifierGroupsTable, modifierOptionsTable, productModifierGroupsTable, productsTable,
 } from "@workspace/db";
@@ -7,7 +7,7 @@ import {
   GetMarketplaceHomeResponse, GetProductParams, GetProductResponse, GetVendorParams, GetVendorResponse,
   ListCategoriesResponse, ListProductsQueryParams, ListProductsResponse, ListVendorsQueryParams, ListVendorsResponse,
 } from "@workspace/api-zod";
-import { publicProducts, publicVendors } from "../lib/catalog";
+import { byMenuOrder, publicProducts, publicVendors } from "../lib/catalog";
 
 const router: IRouter = Router();
 const has = (haystack: string, needle: string) => haystack.toLowerCase().includes(needle);
@@ -24,7 +24,8 @@ router.get("/marketplace/home", async (_req, res): Promise<void> => {
 
 router.get("/categories", async (_req, res): Promise<void> => {
   const [categories, products] = await Promise.all([
-    db.select().from(categoriesTable).where(eq(categoriesTable.isActive, true))
+    // Vendors' own menu categories only appear on their storefronts.
+    db.select().from(categoriesTable).where(and(eq(categoriesTable.isActive, true), isNull(categoriesTable.storeId)))
       .orderBy(asc(categoriesTable.sortOrder), asc(categoriesTable.name)),
     publicProducts(),
   ]);
@@ -53,7 +54,7 @@ router.get("/vendors/:slug", async (req, res): Promise<void> => {
     return;
   }
   const products = await publicProducts(eq(productsTable.storeId, vendor.id));
-  res.json(GetVendorResponse.parse({ vendor, products }));
+  res.json(GetVendorResponse.parse({ vendor, products: products.sort(byMenuOrder) }));
 });
 
 router.get("/products", async (req, res): Promise<void> => {
@@ -85,6 +86,7 @@ router.get("/products/:id", async (req, res): Promise<void> => {
     .innerJoin(modifierGroupsTable, and(
       eq(productModifierGroupsTable.groupId, modifierGroupsTable.id),
       eq(modifierGroupsTable.storeId, product.storeId),
+      eq(modifierGroupsTable.isActive, true),
     ))
     .where(eq(productModifierGroupsTable.productId, product.id))
     .orderBy(asc(productModifierGroupsTable.sortOrder));
@@ -95,6 +97,7 @@ router.get("/products/:id", async (req, res): Promise<void> => {
     : [];
   res.json(GetProductResponse.parse({
     product,
+    images: product.galleryUrls,
     ingredients: product.ingredients,
     allergens: product.allergens,
     portionInfo: product.portionInfo,

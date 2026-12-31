@@ -85,6 +85,8 @@ export interface ModifierGroup {
 }
 
 export interface ProductDetail {
+  /** Additional photographs */
+  images: string[];
   product: Product;
   ingredients: string[];
   allergens: string[];
@@ -143,6 +145,171 @@ export interface AuditEntry {
   action: string;
   detail: string;
   createdAt: string;
+}
+
+export interface CategoryInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /** @nullable */
+  parentId: number | null;
+  isActive: boolean;
+}
+
+export interface CategoryOrder {
+  /** @maxItems 200 */
+  ids: number[];
+}
+
+export interface Availability {
+  isAvailable: boolean;
+}
+
+export interface ProductInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 1000
+     */
+  description: string;
+  categoryId: number;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  basePriceCents: number;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     * @nullable
+     */
+  promoPriceCents: number | null;
+  /**
+     * @minimum 1
+     * @maximum 600
+     */
+  prepMinutes: number;
+  isAvailable: boolean;
+  isPublished: boolean;
+  /** @nullable */
+  imageUrl: string | null;
+  /** @maxItems 5 */
+  galleryUrls: string[];
+  /**
+     * @maxItems 40
+     * @items.minLength 1
+     * @items.maxLength 60
+     */
+  ingredients: string[];
+  /**
+     * @maxItems 40
+     * @items.minLength 1
+     * @items.maxLength 60
+     */
+  allergens: string[];
+  /**
+     * @maxItems 40
+     * @items.minLength 1
+     * @items.maxLength 60
+     */
+  dietary: string[];
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  portionInfo: string | null;
+  /**
+     * In display order
+     * @maxItems 20
+     */
+  modifierGroupIds: number[];
+}
+
+export interface ModifierOptionInput {
+  /** Omit for a new option */
+  id?: number;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  priceDeltaCents: number;
+  isDefault: boolean;
+  isAvailable: boolean;
+}
+
+export interface ModifierGroupInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  description: string | null;
+  /**
+     * @minimum 0
+     * @maximum 30
+     */
+  minSelect: number;
+  /**
+     * @minimum 1
+     * @maximum 30
+     */
+  maxSelect: number;
+  isActive: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  options: ModifierOptionInput[];
+}
+
+export interface VendorCategory {
+  id: number;
+  name: string;
+  /** @nullable */
+  parentId: number | null;
+  isActive: boolean;
+  /** False for marketplace categories */
+  isOwn: boolean;
+  productCount: number;
+}
+
+export type VendorProduct = ProductInput & {
+  id: number;
+};
+
+export interface VendorModifierGroup {
+  id: number;
+  name: string;
+  /** @nullable */
+  description: string | null;
+  minSelect: number;
+  maxSelect: number;
+  isActive: boolean;
+  options: ModifierOption[];
+  productCount: number;
+}
+
+export interface VendorMenu {
+  storeName: string;
+  storeSlug: string;
+  categories: VendorCategory[];
+  products: VendorProduct[];
+  modifierGroups: VendorModifierGroup[];
 }
 
 export type ListVendorsParams = {

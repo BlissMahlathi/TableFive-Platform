@@ -27,15 +27,19 @@ export default function VendorInfoPage() {
         ) : (
           <div>
             <h1 className="text-5xl font-extrabold leading-[0.92] tracking-tight md:text-7xl" data-testid="text-vendor-heading">
-              {isVendor ? "Your kitchen tools are coming next" : "There is a place for your kitchen"}
+              {isVendor ? "Your kitchen, your menu" : "There is a place for your kitchen"}
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground" data-testid="status-vendor-applications">
               {isVendor
-                ? "Your account already has vendor access. Vendor tools arrive in the next release, and you will find them on this page."
+                ? "Add dishes, photos, categories and options, and mark what is available today."
                 : "TableFive is for independent food businesses: the stall, the corner grill, the home kitchen with a queue. Vendor applications open in the next release."}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-              {isSignedIn ? (
+              {isVendor ? (
+                <Link href="/vendor/menu" className={btn.primary} data-testid="link-vendor-menu">
+                  Manage your menu
+                </Link>
+              ) : isSignedIn ? (
                 <Link href="/explore?view=vendors" className={btn.primary} data-testid="link-vendor-browse">
                   Browse vendors
                 </Link>

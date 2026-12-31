@@ -12,7 +12,7 @@
 | --- | --- |
 | Visitor | Browse approved vendors and products |
 | Customer (default on sign-up) | Visitor, plus own account |
-| Vendor | Reserved for Phase 2; only ever their own store's data |
+| Vendor | Manage the menu of their own approved store only (`/api/vendor/*`) |
 | Administrator | Platform overview, users, role changes (audited) |
 
 Sign-in is managed by Clerk (passwords, email verification, recovery). Roles live in our database and are checked on the server.
@@ -24,6 +24,9 @@ You cannot change your own role, so an administrator cannot lock themselves out.
 - product n-n modifier group; group 1-n option. Groups belong to one store.
 - audit log n-1 user.
 - Money is stored as integer cents (ZAR). Only `approved` stores and published products are public.
+
+Food photos are downsized in the browser and stored in Postgres (`product_photos`), because App Storage could not be provisioned when this was built.
+Marketplace categories (no store) appear in browsing; a vendor's own categories appear on their storefront.
 
 Later phases: applications and documents (2); carts, orders, order items with a price and modifier snapshot, payments, deliveries (5); reviews, promotions, notifications (7).
 

@@ -203,6 +203,7 @@ export const GetProductParams = zod.object({
 })
 
 export const GetProductResponse = zod.object({
+  "images": zod.array(zod.string()).describe('Additional photographs'),
   "product": zod.object({
   "id": zod.int(),
   "name": zod.string(),
@@ -293,5 +294,1301 @@ export const ListAuditLogResponseItem = zod.object({
   "createdAt": zod.coerce.date()
 })
 export const ListAuditLogResponse = zod.array(ListAuditLogResponseItem)
+
+
+export const getVendorMenuResponseProductsItemOneNameMin = 1;
+export const getVendorMenuResponseProductsItemOneNameMax = 100;
+
+export const getVendorMenuResponseProductsItemOneDescriptionMin = 1;
+export const getVendorMenuResponseProductsItemOneDescriptionMax = 1000;
+
+export const getVendorMenuResponseProductsItemOneBasePriceCentsMin = 0;
+export const getVendorMenuResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const getVendorMenuResponseProductsItemOnePromoPriceCentsMin = 0;
+export const getVendorMenuResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const getVendorMenuResponseProductsItemOnePrepMinutesMin = 1;
+export const getVendorMenuResponseProductsItemOnePrepMinutesMax = 600;
+
+export const getVendorMenuResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const getVendorMenuResponseProductsItemOneIngredientsItemMin = 1;
+export const getVendorMenuResponseProductsItemOneIngredientsItemMax = 60;
+
+export const getVendorMenuResponseProductsItemOneIngredientsMax = 40;
+
+export const getVendorMenuResponseProductsItemOneAllergensItemMin = 1;
+export const getVendorMenuResponseProductsItemOneAllergensItemMax = 60;
+
+export const getVendorMenuResponseProductsItemOneAllergensMax = 40;
+
+export const getVendorMenuResponseProductsItemOneDietaryItemMin = 1;
+export const getVendorMenuResponseProductsItemOneDietaryItemMax = 60;
+
+export const getVendorMenuResponseProductsItemOneDietaryMax = 40;
+
+export const getVendorMenuResponseProductsItemOnePortionInfoMax = 200;
+
+export const getVendorMenuResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const GetVendorMenuResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(getVendorMenuResponseProductsItemOneNameMin).max(getVendorMenuResponseProductsItemOneNameMax),
+  "description": zod.string().min(getVendorMenuResponseProductsItemOneDescriptionMin).max(getVendorMenuResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(getVendorMenuResponseProductsItemOneBasePriceCentsMin).max(getVendorMenuResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(getVendorMenuResponseProductsItemOnePromoPriceCentsMin).max(getVendorMenuResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(getVendorMenuResponseProductsItemOnePrepMinutesMin).max(getVendorMenuResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(getVendorMenuResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(getVendorMenuResponseProductsItemOneIngredientsItemMin).max(getVendorMenuResponseProductsItemOneIngredientsItemMax)).max(getVendorMenuResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(getVendorMenuResponseProductsItemOneAllergensItemMin).max(getVendorMenuResponseProductsItemOneAllergensItemMax)).max(getVendorMenuResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(getVendorMenuResponseProductsItemOneDietaryItemMin).max(getVendorMenuResponseProductsItemOneDietaryItemMax)).max(getVendorMenuResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(getVendorMenuResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(getVendorMenuResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const createVendorCategoryBodyNameMin = 1;
+export const createVendorCategoryBodyNameMax = 60;
+
+
+
+export const CreateVendorCategoryBody = zod.object({
+  "name": zod.string().min(createVendorCategoryBodyNameMin).max(createVendorCategoryBodyNameMax),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean()
+})
+
+export const createVendorCategoryResponseProductsItemOneNameMin = 1;
+export const createVendorCategoryResponseProductsItemOneNameMax = 100;
+
+export const createVendorCategoryResponseProductsItemOneDescriptionMin = 1;
+export const createVendorCategoryResponseProductsItemOneDescriptionMax = 1000;
+
+export const createVendorCategoryResponseProductsItemOneBasePriceCentsMin = 0;
+export const createVendorCategoryResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const createVendorCategoryResponseProductsItemOnePromoPriceCentsMin = 0;
+export const createVendorCategoryResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const createVendorCategoryResponseProductsItemOnePrepMinutesMin = 1;
+export const createVendorCategoryResponseProductsItemOnePrepMinutesMax = 600;
+
+export const createVendorCategoryResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const createVendorCategoryResponseProductsItemOneIngredientsItemMin = 1;
+export const createVendorCategoryResponseProductsItemOneIngredientsItemMax = 60;
+
+export const createVendorCategoryResponseProductsItemOneIngredientsMax = 40;
+
+export const createVendorCategoryResponseProductsItemOneAllergensItemMin = 1;
+export const createVendorCategoryResponseProductsItemOneAllergensItemMax = 60;
+
+export const createVendorCategoryResponseProductsItemOneAllergensMax = 40;
+
+export const createVendorCategoryResponseProductsItemOneDietaryItemMin = 1;
+export const createVendorCategoryResponseProductsItemOneDietaryItemMax = 60;
+
+export const createVendorCategoryResponseProductsItemOneDietaryMax = 40;
+
+export const createVendorCategoryResponseProductsItemOnePortionInfoMax = 200;
+
+export const createVendorCategoryResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const CreateVendorCategoryResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(createVendorCategoryResponseProductsItemOneNameMin).max(createVendorCategoryResponseProductsItemOneNameMax),
+  "description": zod.string().min(createVendorCategoryResponseProductsItemOneDescriptionMin).max(createVendorCategoryResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(createVendorCategoryResponseProductsItemOneBasePriceCentsMin).max(createVendorCategoryResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(createVendorCategoryResponseProductsItemOnePromoPriceCentsMin).max(createVendorCategoryResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(createVendorCategoryResponseProductsItemOnePrepMinutesMin).max(createVendorCategoryResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(createVendorCategoryResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(createVendorCategoryResponseProductsItemOneIngredientsItemMin).max(createVendorCategoryResponseProductsItemOneIngredientsItemMax)).max(createVendorCategoryResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(createVendorCategoryResponseProductsItemOneAllergensItemMin).max(createVendorCategoryResponseProductsItemOneAllergensItemMax)).max(createVendorCategoryResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(createVendorCategoryResponseProductsItemOneDietaryItemMin).max(createVendorCategoryResponseProductsItemOneDietaryItemMax)).max(createVendorCategoryResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(createVendorCategoryResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(createVendorCategoryResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const reorderVendorCategoriesBodyIdsMax = 200;
+
+
+
+export const ReorderVendorCategoriesBody = zod.object({
+  "ids": zod.array(zod.int()).max(reorderVendorCategoriesBodyIdsMax)
+})
+
+export const reorderVendorCategoriesResponseProductsItemOneNameMin = 1;
+export const reorderVendorCategoriesResponseProductsItemOneNameMax = 100;
+
+export const reorderVendorCategoriesResponseProductsItemOneDescriptionMin = 1;
+export const reorderVendorCategoriesResponseProductsItemOneDescriptionMax = 1000;
+
+export const reorderVendorCategoriesResponseProductsItemOneBasePriceCentsMin = 0;
+export const reorderVendorCategoriesResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const reorderVendorCategoriesResponseProductsItemOnePromoPriceCentsMin = 0;
+export const reorderVendorCategoriesResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const reorderVendorCategoriesResponseProductsItemOnePrepMinutesMin = 1;
+export const reorderVendorCategoriesResponseProductsItemOnePrepMinutesMax = 600;
+
+export const reorderVendorCategoriesResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const reorderVendorCategoriesResponseProductsItemOneIngredientsItemMin = 1;
+export const reorderVendorCategoriesResponseProductsItemOneIngredientsItemMax = 60;
+
+export const reorderVendorCategoriesResponseProductsItemOneIngredientsMax = 40;
+
+export const reorderVendorCategoriesResponseProductsItemOneAllergensItemMin = 1;
+export const reorderVendorCategoriesResponseProductsItemOneAllergensItemMax = 60;
+
+export const reorderVendorCategoriesResponseProductsItemOneAllergensMax = 40;
+
+export const reorderVendorCategoriesResponseProductsItemOneDietaryItemMin = 1;
+export const reorderVendorCategoriesResponseProductsItemOneDietaryItemMax = 60;
+
+export const reorderVendorCategoriesResponseProductsItemOneDietaryMax = 40;
+
+export const reorderVendorCategoriesResponseProductsItemOnePortionInfoMax = 200;
+
+export const reorderVendorCategoriesResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const ReorderVendorCategoriesResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(reorderVendorCategoriesResponseProductsItemOneNameMin).max(reorderVendorCategoriesResponseProductsItemOneNameMax),
+  "description": zod.string().min(reorderVendorCategoriesResponseProductsItemOneDescriptionMin).max(reorderVendorCategoriesResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(reorderVendorCategoriesResponseProductsItemOneBasePriceCentsMin).max(reorderVendorCategoriesResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(reorderVendorCategoriesResponseProductsItemOnePromoPriceCentsMin).max(reorderVendorCategoriesResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(reorderVendorCategoriesResponseProductsItemOnePrepMinutesMin).max(reorderVendorCategoriesResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(reorderVendorCategoriesResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(reorderVendorCategoriesResponseProductsItemOneIngredientsItemMin).max(reorderVendorCategoriesResponseProductsItemOneIngredientsItemMax)).max(reorderVendorCategoriesResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(reorderVendorCategoriesResponseProductsItemOneAllergensItemMin).max(reorderVendorCategoriesResponseProductsItemOneAllergensItemMax)).max(reorderVendorCategoriesResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(reorderVendorCategoriesResponseProductsItemOneDietaryItemMin).max(reorderVendorCategoriesResponseProductsItemOneDietaryItemMax)).max(reorderVendorCategoriesResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(reorderVendorCategoriesResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(reorderVendorCategoriesResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const UpdateVendorCategoryParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const updateVendorCategoryBodyNameMin = 1;
+export const updateVendorCategoryBodyNameMax = 60;
+
+
+
+export const UpdateVendorCategoryBody = zod.object({
+  "name": zod.string().min(updateVendorCategoryBodyNameMin).max(updateVendorCategoryBodyNameMax),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean()
+})
+
+export const updateVendorCategoryResponseProductsItemOneNameMin = 1;
+export const updateVendorCategoryResponseProductsItemOneNameMax = 100;
+
+export const updateVendorCategoryResponseProductsItemOneDescriptionMin = 1;
+export const updateVendorCategoryResponseProductsItemOneDescriptionMax = 1000;
+
+export const updateVendorCategoryResponseProductsItemOneBasePriceCentsMin = 0;
+export const updateVendorCategoryResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const updateVendorCategoryResponseProductsItemOnePromoPriceCentsMin = 0;
+export const updateVendorCategoryResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const updateVendorCategoryResponseProductsItemOnePrepMinutesMin = 1;
+export const updateVendorCategoryResponseProductsItemOnePrepMinutesMax = 600;
+
+export const updateVendorCategoryResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const updateVendorCategoryResponseProductsItemOneIngredientsItemMin = 1;
+export const updateVendorCategoryResponseProductsItemOneIngredientsItemMax = 60;
+
+export const updateVendorCategoryResponseProductsItemOneIngredientsMax = 40;
+
+export const updateVendorCategoryResponseProductsItemOneAllergensItemMin = 1;
+export const updateVendorCategoryResponseProductsItemOneAllergensItemMax = 60;
+
+export const updateVendorCategoryResponseProductsItemOneAllergensMax = 40;
+
+export const updateVendorCategoryResponseProductsItemOneDietaryItemMin = 1;
+export const updateVendorCategoryResponseProductsItemOneDietaryItemMax = 60;
+
+export const updateVendorCategoryResponseProductsItemOneDietaryMax = 40;
+
+export const updateVendorCategoryResponseProductsItemOnePortionInfoMax = 200;
+
+export const updateVendorCategoryResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const UpdateVendorCategoryResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(updateVendorCategoryResponseProductsItemOneNameMin).max(updateVendorCategoryResponseProductsItemOneNameMax),
+  "description": zod.string().min(updateVendorCategoryResponseProductsItemOneDescriptionMin).max(updateVendorCategoryResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(updateVendorCategoryResponseProductsItemOneBasePriceCentsMin).max(updateVendorCategoryResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(updateVendorCategoryResponseProductsItemOnePromoPriceCentsMin).max(updateVendorCategoryResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(updateVendorCategoryResponseProductsItemOnePrepMinutesMin).max(updateVendorCategoryResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(updateVendorCategoryResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(updateVendorCategoryResponseProductsItemOneIngredientsItemMin).max(updateVendorCategoryResponseProductsItemOneIngredientsItemMax)).max(updateVendorCategoryResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(updateVendorCategoryResponseProductsItemOneAllergensItemMin).max(updateVendorCategoryResponseProductsItemOneAllergensItemMax)).max(updateVendorCategoryResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(updateVendorCategoryResponseProductsItemOneDietaryItemMin).max(updateVendorCategoryResponseProductsItemOneDietaryItemMax)).max(updateVendorCategoryResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(updateVendorCategoryResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(updateVendorCategoryResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const createVendorProductBodyNameMin = 1;
+export const createVendorProductBodyNameMax = 100;
+
+export const createVendorProductBodyDescriptionMin = 1;
+export const createVendorProductBodyDescriptionMax = 1000;
+
+export const createVendorProductBodyBasePriceCentsMin = 0;
+export const createVendorProductBodyBasePriceCentsMax = 10000000;
+
+export const createVendorProductBodyPromoPriceCentsMin = 0;
+export const createVendorProductBodyPromoPriceCentsMax = 10000000;
+
+export const createVendorProductBodyPrepMinutesMin = 1;
+export const createVendorProductBodyPrepMinutesMax = 600;
+
+export const createVendorProductBodyGalleryUrlsMax = 5;
+
+export const createVendorProductBodyIngredientsItemMin = 1;
+export const createVendorProductBodyIngredientsItemMax = 60;
+
+export const createVendorProductBodyIngredientsMax = 40;
+
+export const createVendorProductBodyAllergensItemMin = 1;
+export const createVendorProductBodyAllergensItemMax = 60;
+
+export const createVendorProductBodyAllergensMax = 40;
+
+export const createVendorProductBodyDietaryItemMin = 1;
+export const createVendorProductBodyDietaryItemMax = 60;
+
+export const createVendorProductBodyDietaryMax = 40;
+
+export const createVendorProductBodyPortionInfoMax = 200;
+
+export const createVendorProductBodyModifierGroupIdsMax = 20;
+
+
+
+export const CreateVendorProductBody = zod.object({
+  "name": zod.string().min(createVendorProductBodyNameMin).max(createVendorProductBodyNameMax),
+  "description": zod.string().min(createVendorProductBodyDescriptionMin).max(createVendorProductBodyDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(createVendorProductBodyBasePriceCentsMin).max(createVendorProductBodyBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(createVendorProductBodyPromoPriceCentsMin).max(createVendorProductBodyPromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(createVendorProductBodyPrepMinutesMin).max(createVendorProductBodyPrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(createVendorProductBodyGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(createVendorProductBodyIngredientsItemMin).max(createVendorProductBodyIngredientsItemMax)).max(createVendorProductBodyIngredientsMax),
+  "allergens": zod.array(zod.string().min(createVendorProductBodyAllergensItemMin).max(createVendorProductBodyAllergensItemMax)).max(createVendorProductBodyAllergensMax),
+  "dietary": zod.array(zod.string().min(createVendorProductBodyDietaryItemMin).max(createVendorProductBodyDietaryItemMax)).max(createVendorProductBodyDietaryMax),
+  "portionInfo": zod.string().max(createVendorProductBodyPortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(createVendorProductBodyModifierGroupIdsMax).describe('In display order')
+})
+
+export const createVendorProductResponseProductsItemOneNameMin = 1;
+export const createVendorProductResponseProductsItemOneNameMax = 100;
+
+export const createVendorProductResponseProductsItemOneDescriptionMin = 1;
+export const createVendorProductResponseProductsItemOneDescriptionMax = 1000;
+
+export const createVendorProductResponseProductsItemOneBasePriceCentsMin = 0;
+export const createVendorProductResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const createVendorProductResponseProductsItemOnePromoPriceCentsMin = 0;
+export const createVendorProductResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const createVendorProductResponseProductsItemOnePrepMinutesMin = 1;
+export const createVendorProductResponseProductsItemOnePrepMinutesMax = 600;
+
+export const createVendorProductResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const createVendorProductResponseProductsItemOneIngredientsItemMin = 1;
+export const createVendorProductResponseProductsItemOneIngredientsItemMax = 60;
+
+export const createVendorProductResponseProductsItemOneIngredientsMax = 40;
+
+export const createVendorProductResponseProductsItemOneAllergensItemMin = 1;
+export const createVendorProductResponseProductsItemOneAllergensItemMax = 60;
+
+export const createVendorProductResponseProductsItemOneAllergensMax = 40;
+
+export const createVendorProductResponseProductsItemOneDietaryItemMin = 1;
+export const createVendorProductResponseProductsItemOneDietaryItemMax = 60;
+
+export const createVendorProductResponseProductsItemOneDietaryMax = 40;
+
+export const createVendorProductResponseProductsItemOnePortionInfoMax = 200;
+
+export const createVendorProductResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const CreateVendorProductResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(createVendorProductResponseProductsItemOneNameMin).max(createVendorProductResponseProductsItemOneNameMax),
+  "description": zod.string().min(createVendorProductResponseProductsItemOneDescriptionMin).max(createVendorProductResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(createVendorProductResponseProductsItemOneBasePriceCentsMin).max(createVendorProductResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(createVendorProductResponseProductsItemOnePromoPriceCentsMin).max(createVendorProductResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(createVendorProductResponseProductsItemOnePrepMinutesMin).max(createVendorProductResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(createVendorProductResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(createVendorProductResponseProductsItemOneIngredientsItemMin).max(createVendorProductResponseProductsItemOneIngredientsItemMax)).max(createVendorProductResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(createVendorProductResponseProductsItemOneAllergensItemMin).max(createVendorProductResponseProductsItemOneAllergensItemMax)).max(createVendorProductResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(createVendorProductResponseProductsItemOneDietaryItemMin).max(createVendorProductResponseProductsItemOneDietaryItemMax)).max(createVendorProductResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(createVendorProductResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(createVendorProductResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const UpdateVendorProductParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const updateVendorProductBodyNameMin = 1;
+export const updateVendorProductBodyNameMax = 100;
+
+export const updateVendorProductBodyDescriptionMin = 1;
+export const updateVendorProductBodyDescriptionMax = 1000;
+
+export const updateVendorProductBodyBasePriceCentsMin = 0;
+export const updateVendorProductBodyBasePriceCentsMax = 10000000;
+
+export const updateVendorProductBodyPromoPriceCentsMin = 0;
+export const updateVendorProductBodyPromoPriceCentsMax = 10000000;
+
+export const updateVendorProductBodyPrepMinutesMin = 1;
+export const updateVendorProductBodyPrepMinutesMax = 600;
+
+export const updateVendorProductBodyGalleryUrlsMax = 5;
+
+export const updateVendorProductBodyIngredientsItemMin = 1;
+export const updateVendorProductBodyIngredientsItemMax = 60;
+
+export const updateVendorProductBodyIngredientsMax = 40;
+
+export const updateVendorProductBodyAllergensItemMin = 1;
+export const updateVendorProductBodyAllergensItemMax = 60;
+
+export const updateVendorProductBodyAllergensMax = 40;
+
+export const updateVendorProductBodyDietaryItemMin = 1;
+export const updateVendorProductBodyDietaryItemMax = 60;
+
+export const updateVendorProductBodyDietaryMax = 40;
+
+export const updateVendorProductBodyPortionInfoMax = 200;
+
+export const updateVendorProductBodyModifierGroupIdsMax = 20;
+
+
+
+export const UpdateVendorProductBody = zod.object({
+  "name": zod.string().min(updateVendorProductBodyNameMin).max(updateVendorProductBodyNameMax),
+  "description": zod.string().min(updateVendorProductBodyDescriptionMin).max(updateVendorProductBodyDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(updateVendorProductBodyBasePriceCentsMin).max(updateVendorProductBodyBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(updateVendorProductBodyPromoPriceCentsMin).max(updateVendorProductBodyPromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(updateVendorProductBodyPrepMinutesMin).max(updateVendorProductBodyPrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(updateVendorProductBodyGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(updateVendorProductBodyIngredientsItemMin).max(updateVendorProductBodyIngredientsItemMax)).max(updateVendorProductBodyIngredientsMax),
+  "allergens": zod.array(zod.string().min(updateVendorProductBodyAllergensItemMin).max(updateVendorProductBodyAllergensItemMax)).max(updateVendorProductBodyAllergensMax),
+  "dietary": zod.array(zod.string().min(updateVendorProductBodyDietaryItemMin).max(updateVendorProductBodyDietaryItemMax)).max(updateVendorProductBodyDietaryMax),
+  "portionInfo": zod.string().max(updateVendorProductBodyPortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(updateVendorProductBodyModifierGroupIdsMax).describe('In display order')
+})
+
+export const updateVendorProductResponseProductsItemOneNameMin = 1;
+export const updateVendorProductResponseProductsItemOneNameMax = 100;
+
+export const updateVendorProductResponseProductsItemOneDescriptionMin = 1;
+export const updateVendorProductResponseProductsItemOneDescriptionMax = 1000;
+
+export const updateVendorProductResponseProductsItemOneBasePriceCentsMin = 0;
+export const updateVendorProductResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const updateVendorProductResponseProductsItemOnePromoPriceCentsMin = 0;
+export const updateVendorProductResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const updateVendorProductResponseProductsItemOnePrepMinutesMin = 1;
+export const updateVendorProductResponseProductsItemOnePrepMinutesMax = 600;
+
+export const updateVendorProductResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const updateVendorProductResponseProductsItemOneIngredientsItemMin = 1;
+export const updateVendorProductResponseProductsItemOneIngredientsItemMax = 60;
+
+export const updateVendorProductResponseProductsItemOneIngredientsMax = 40;
+
+export const updateVendorProductResponseProductsItemOneAllergensItemMin = 1;
+export const updateVendorProductResponseProductsItemOneAllergensItemMax = 60;
+
+export const updateVendorProductResponseProductsItemOneAllergensMax = 40;
+
+export const updateVendorProductResponseProductsItemOneDietaryItemMin = 1;
+export const updateVendorProductResponseProductsItemOneDietaryItemMax = 60;
+
+export const updateVendorProductResponseProductsItemOneDietaryMax = 40;
+
+export const updateVendorProductResponseProductsItemOnePortionInfoMax = 200;
+
+export const updateVendorProductResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const UpdateVendorProductResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(updateVendorProductResponseProductsItemOneNameMin).max(updateVendorProductResponseProductsItemOneNameMax),
+  "description": zod.string().min(updateVendorProductResponseProductsItemOneDescriptionMin).max(updateVendorProductResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(updateVendorProductResponseProductsItemOneBasePriceCentsMin).max(updateVendorProductResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(updateVendorProductResponseProductsItemOnePromoPriceCentsMin).max(updateVendorProductResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(updateVendorProductResponseProductsItemOnePrepMinutesMin).max(updateVendorProductResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(updateVendorProductResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(updateVendorProductResponseProductsItemOneIngredientsItemMin).max(updateVendorProductResponseProductsItemOneIngredientsItemMax)).max(updateVendorProductResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(updateVendorProductResponseProductsItemOneAllergensItemMin).max(updateVendorProductResponseProductsItemOneAllergensItemMax)).max(updateVendorProductResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(updateVendorProductResponseProductsItemOneDietaryItemMin).max(updateVendorProductResponseProductsItemOneDietaryItemMax)).max(updateVendorProductResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(updateVendorProductResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(updateVendorProductResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const DeleteVendorProductParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const deleteVendorProductResponseProductsItemOneNameMin = 1;
+export const deleteVendorProductResponseProductsItemOneNameMax = 100;
+
+export const deleteVendorProductResponseProductsItemOneDescriptionMin = 1;
+export const deleteVendorProductResponseProductsItemOneDescriptionMax = 1000;
+
+export const deleteVendorProductResponseProductsItemOneBasePriceCentsMin = 0;
+export const deleteVendorProductResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const deleteVendorProductResponseProductsItemOnePromoPriceCentsMin = 0;
+export const deleteVendorProductResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const deleteVendorProductResponseProductsItemOnePrepMinutesMin = 1;
+export const deleteVendorProductResponseProductsItemOnePrepMinutesMax = 600;
+
+export const deleteVendorProductResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const deleteVendorProductResponseProductsItemOneIngredientsItemMin = 1;
+export const deleteVendorProductResponseProductsItemOneIngredientsItemMax = 60;
+
+export const deleteVendorProductResponseProductsItemOneIngredientsMax = 40;
+
+export const deleteVendorProductResponseProductsItemOneAllergensItemMin = 1;
+export const deleteVendorProductResponseProductsItemOneAllergensItemMax = 60;
+
+export const deleteVendorProductResponseProductsItemOneAllergensMax = 40;
+
+export const deleteVendorProductResponseProductsItemOneDietaryItemMin = 1;
+export const deleteVendorProductResponseProductsItemOneDietaryItemMax = 60;
+
+export const deleteVendorProductResponseProductsItemOneDietaryMax = 40;
+
+export const deleteVendorProductResponseProductsItemOnePortionInfoMax = 200;
+
+export const deleteVendorProductResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const DeleteVendorProductResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(deleteVendorProductResponseProductsItemOneNameMin).max(deleteVendorProductResponseProductsItemOneNameMax),
+  "description": zod.string().min(deleteVendorProductResponseProductsItemOneDescriptionMin).max(deleteVendorProductResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(deleteVendorProductResponseProductsItemOneBasePriceCentsMin).max(deleteVendorProductResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(deleteVendorProductResponseProductsItemOnePromoPriceCentsMin).max(deleteVendorProductResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(deleteVendorProductResponseProductsItemOnePrepMinutesMin).max(deleteVendorProductResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(deleteVendorProductResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(deleteVendorProductResponseProductsItemOneIngredientsItemMin).max(deleteVendorProductResponseProductsItemOneIngredientsItemMax)).max(deleteVendorProductResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(deleteVendorProductResponseProductsItemOneAllergensItemMin).max(deleteVendorProductResponseProductsItemOneAllergensItemMax)).max(deleteVendorProductResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(deleteVendorProductResponseProductsItemOneDietaryItemMin).max(deleteVendorProductResponseProductsItemOneDietaryItemMax)).max(deleteVendorProductResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(deleteVendorProductResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(deleteVendorProductResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const SetVendorProductAvailabilityParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const SetVendorProductAvailabilityBody = zod.object({
+  "isAvailable": zod.boolean()
+})
+
+export const setVendorProductAvailabilityResponseProductsItemOneNameMin = 1;
+export const setVendorProductAvailabilityResponseProductsItemOneNameMax = 100;
+
+export const setVendorProductAvailabilityResponseProductsItemOneDescriptionMin = 1;
+export const setVendorProductAvailabilityResponseProductsItemOneDescriptionMax = 1000;
+
+export const setVendorProductAvailabilityResponseProductsItemOneBasePriceCentsMin = 0;
+export const setVendorProductAvailabilityResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const setVendorProductAvailabilityResponseProductsItemOnePromoPriceCentsMin = 0;
+export const setVendorProductAvailabilityResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const setVendorProductAvailabilityResponseProductsItemOnePrepMinutesMin = 1;
+export const setVendorProductAvailabilityResponseProductsItemOnePrepMinutesMax = 600;
+
+export const setVendorProductAvailabilityResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const setVendorProductAvailabilityResponseProductsItemOneIngredientsItemMin = 1;
+export const setVendorProductAvailabilityResponseProductsItemOneIngredientsItemMax = 60;
+
+export const setVendorProductAvailabilityResponseProductsItemOneIngredientsMax = 40;
+
+export const setVendorProductAvailabilityResponseProductsItemOneAllergensItemMin = 1;
+export const setVendorProductAvailabilityResponseProductsItemOneAllergensItemMax = 60;
+
+export const setVendorProductAvailabilityResponseProductsItemOneAllergensMax = 40;
+
+export const setVendorProductAvailabilityResponseProductsItemOneDietaryItemMin = 1;
+export const setVendorProductAvailabilityResponseProductsItemOneDietaryItemMax = 60;
+
+export const setVendorProductAvailabilityResponseProductsItemOneDietaryMax = 40;
+
+export const setVendorProductAvailabilityResponseProductsItemOnePortionInfoMax = 200;
+
+export const setVendorProductAvailabilityResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const SetVendorProductAvailabilityResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(setVendorProductAvailabilityResponseProductsItemOneNameMin).max(setVendorProductAvailabilityResponseProductsItemOneNameMax),
+  "description": zod.string().min(setVendorProductAvailabilityResponseProductsItemOneDescriptionMin).max(setVendorProductAvailabilityResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(setVendorProductAvailabilityResponseProductsItemOneBasePriceCentsMin).max(setVendorProductAvailabilityResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(setVendorProductAvailabilityResponseProductsItemOnePromoPriceCentsMin).max(setVendorProductAvailabilityResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(setVendorProductAvailabilityResponseProductsItemOnePrepMinutesMin).max(setVendorProductAvailabilityResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(setVendorProductAvailabilityResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(setVendorProductAvailabilityResponseProductsItemOneIngredientsItemMin).max(setVendorProductAvailabilityResponseProductsItemOneIngredientsItemMax)).max(setVendorProductAvailabilityResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(setVendorProductAvailabilityResponseProductsItemOneAllergensItemMin).max(setVendorProductAvailabilityResponseProductsItemOneAllergensItemMax)).max(setVendorProductAvailabilityResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(setVendorProductAvailabilityResponseProductsItemOneDietaryItemMin).max(setVendorProductAvailabilityResponseProductsItemOneDietaryItemMax)).max(setVendorProductAvailabilityResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(setVendorProductAvailabilityResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(setVendorProductAvailabilityResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const createVendorModifierGroupBodyNameMin = 1;
+export const createVendorModifierGroupBodyNameMax = 60;
+
+export const createVendorModifierGroupBodyDescriptionMax = 200;
+
+export const createVendorModifierGroupBodyMinSelectMin = 0;
+export const createVendorModifierGroupBodyMinSelectMax = 30;
+
+export const createVendorModifierGroupBodyMaxSelectMin = 1;
+export const createVendorModifierGroupBodyMaxSelectMax = 30;
+
+export const createVendorModifierGroupBodyOptionsItemNameMin = 1;
+export const createVendorModifierGroupBodyOptionsItemNameMax = 60;
+
+export const createVendorModifierGroupBodyOptionsItemPriceDeltaCentsMin = 0;
+export const createVendorModifierGroupBodyOptionsItemPriceDeltaCentsMax = 10000000;
+
+export const createVendorModifierGroupBodyOptionsMin = 1;
+export const createVendorModifierGroupBodyOptionsMax = 30;
+
+
+
+export const CreateVendorModifierGroupBody = zod.object({
+  "name": zod.string().min(createVendorModifierGroupBodyNameMin).max(createVendorModifierGroupBodyNameMax),
+  "description": zod.string().max(createVendorModifierGroupBodyDescriptionMax).nullable(),
+  "minSelect": zod.int().min(createVendorModifierGroupBodyMinSelectMin).max(createVendorModifierGroupBodyMinSelectMax),
+  "maxSelect": zod.int().min(createVendorModifierGroupBodyMaxSelectMin).max(createVendorModifierGroupBodyMaxSelectMax),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int().optional().describe('Omit for a new option'),
+  "name": zod.string().min(createVendorModifierGroupBodyOptionsItemNameMin).max(createVendorModifierGroupBodyOptionsItemNameMax),
+  "priceDeltaCents": zod.int().min(createVendorModifierGroupBodyOptionsItemPriceDeltaCentsMin).max(createVendorModifierGroupBodyOptionsItemPriceDeltaCentsMax),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})).min(createVendorModifierGroupBodyOptionsMin).max(createVendorModifierGroupBodyOptionsMax)
+})
+
+export const createVendorModifierGroupResponseProductsItemOneNameMin = 1;
+export const createVendorModifierGroupResponseProductsItemOneNameMax = 100;
+
+export const createVendorModifierGroupResponseProductsItemOneDescriptionMin = 1;
+export const createVendorModifierGroupResponseProductsItemOneDescriptionMax = 1000;
+
+export const createVendorModifierGroupResponseProductsItemOneBasePriceCentsMin = 0;
+export const createVendorModifierGroupResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const createVendorModifierGroupResponseProductsItemOnePromoPriceCentsMin = 0;
+export const createVendorModifierGroupResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const createVendorModifierGroupResponseProductsItemOnePrepMinutesMin = 1;
+export const createVendorModifierGroupResponseProductsItemOnePrepMinutesMax = 600;
+
+export const createVendorModifierGroupResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const createVendorModifierGroupResponseProductsItemOneIngredientsItemMin = 1;
+export const createVendorModifierGroupResponseProductsItemOneIngredientsItemMax = 60;
+
+export const createVendorModifierGroupResponseProductsItemOneIngredientsMax = 40;
+
+export const createVendorModifierGroupResponseProductsItemOneAllergensItemMin = 1;
+export const createVendorModifierGroupResponseProductsItemOneAllergensItemMax = 60;
+
+export const createVendorModifierGroupResponseProductsItemOneAllergensMax = 40;
+
+export const createVendorModifierGroupResponseProductsItemOneDietaryItemMin = 1;
+export const createVendorModifierGroupResponseProductsItemOneDietaryItemMax = 60;
+
+export const createVendorModifierGroupResponseProductsItemOneDietaryMax = 40;
+
+export const createVendorModifierGroupResponseProductsItemOnePortionInfoMax = 200;
+
+export const createVendorModifierGroupResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const CreateVendorModifierGroupResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(createVendorModifierGroupResponseProductsItemOneNameMin).max(createVendorModifierGroupResponseProductsItemOneNameMax),
+  "description": zod.string().min(createVendorModifierGroupResponseProductsItemOneDescriptionMin).max(createVendorModifierGroupResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(createVendorModifierGroupResponseProductsItemOneBasePriceCentsMin).max(createVendorModifierGroupResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(createVendorModifierGroupResponseProductsItemOnePromoPriceCentsMin).max(createVendorModifierGroupResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(createVendorModifierGroupResponseProductsItemOnePrepMinutesMin).max(createVendorModifierGroupResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(createVendorModifierGroupResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(createVendorModifierGroupResponseProductsItemOneIngredientsItemMin).max(createVendorModifierGroupResponseProductsItemOneIngredientsItemMax)).max(createVendorModifierGroupResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(createVendorModifierGroupResponseProductsItemOneAllergensItemMin).max(createVendorModifierGroupResponseProductsItemOneAllergensItemMax)).max(createVendorModifierGroupResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(createVendorModifierGroupResponseProductsItemOneDietaryItemMin).max(createVendorModifierGroupResponseProductsItemOneDietaryItemMax)).max(createVendorModifierGroupResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(createVendorModifierGroupResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(createVendorModifierGroupResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const UpdateVendorModifierGroupParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const updateVendorModifierGroupBodyNameMin = 1;
+export const updateVendorModifierGroupBodyNameMax = 60;
+
+export const updateVendorModifierGroupBodyDescriptionMax = 200;
+
+export const updateVendorModifierGroupBodyMinSelectMin = 0;
+export const updateVendorModifierGroupBodyMinSelectMax = 30;
+
+export const updateVendorModifierGroupBodyMaxSelectMin = 1;
+export const updateVendorModifierGroupBodyMaxSelectMax = 30;
+
+export const updateVendorModifierGroupBodyOptionsItemNameMin = 1;
+export const updateVendorModifierGroupBodyOptionsItemNameMax = 60;
+
+export const updateVendorModifierGroupBodyOptionsItemPriceDeltaCentsMin = 0;
+export const updateVendorModifierGroupBodyOptionsItemPriceDeltaCentsMax = 10000000;
+
+export const updateVendorModifierGroupBodyOptionsMin = 1;
+export const updateVendorModifierGroupBodyOptionsMax = 30;
+
+
+
+export const UpdateVendorModifierGroupBody = zod.object({
+  "name": zod.string().min(updateVendorModifierGroupBodyNameMin).max(updateVendorModifierGroupBodyNameMax),
+  "description": zod.string().max(updateVendorModifierGroupBodyDescriptionMax).nullable(),
+  "minSelect": zod.int().min(updateVendorModifierGroupBodyMinSelectMin).max(updateVendorModifierGroupBodyMinSelectMax),
+  "maxSelect": zod.int().min(updateVendorModifierGroupBodyMaxSelectMin).max(updateVendorModifierGroupBodyMaxSelectMax),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int().optional().describe('Omit for a new option'),
+  "name": zod.string().min(updateVendorModifierGroupBodyOptionsItemNameMin).max(updateVendorModifierGroupBodyOptionsItemNameMax),
+  "priceDeltaCents": zod.int().min(updateVendorModifierGroupBodyOptionsItemPriceDeltaCentsMin).max(updateVendorModifierGroupBodyOptionsItemPriceDeltaCentsMax),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})).min(updateVendorModifierGroupBodyOptionsMin).max(updateVendorModifierGroupBodyOptionsMax)
+})
+
+export const updateVendorModifierGroupResponseProductsItemOneNameMin = 1;
+export const updateVendorModifierGroupResponseProductsItemOneNameMax = 100;
+
+export const updateVendorModifierGroupResponseProductsItemOneDescriptionMin = 1;
+export const updateVendorModifierGroupResponseProductsItemOneDescriptionMax = 1000;
+
+export const updateVendorModifierGroupResponseProductsItemOneBasePriceCentsMin = 0;
+export const updateVendorModifierGroupResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const updateVendorModifierGroupResponseProductsItemOnePromoPriceCentsMin = 0;
+export const updateVendorModifierGroupResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const updateVendorModifierGroupResponseProductsItemOnePrepMinutesMin = 1;
+export const updateVendorModifierGroupResponseProductsItemOnePrepMinutesMax = 600;
+
+export const updateVendorModifierGroupResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const updateVendorModifierGroupResponseProductsItemOneIngredientsItemMin = 1;
+export const updateVendorModifierGroupResponseProductsItemOneIngredientsItemMax = 60;
+
+export const updateVendorModifierGroupResponseProductsItemOneIngredientsMax = 40;
+
+export const updateVendorModifierGroupResponseProductsItemOneAllergensItemMin = 1;
+export const updateVendorModifierGroupResponseProductsItemOneAllergensItemMax = 60;
+
+export const updateVendorModifierGroupResponseProductsItemOneAllergensMax = 40;
+
+export const updateVendorModifierGroupResponseProductsItemOneDietaryItemMin = 1;
+export const updateVendorModifierGroupResponseProductsItemOneDietaryItemMax = 60;
+
+export const updateVendorModifierGroupResponseProductsItemOneDietaryMax = 40;
+
+export const updateVendorModifierGroupResponseProductsItemOnePortionInfoMax = 200;
+
+export const updateVendorModifierGroupResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const UpdateVendorModifierGroupResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(updateVendorModifierGroupResponseProductsItemOneNameMin).max(updateVendorModifierGroupResponseProductsItemOneNameMax),
+  "description": zod.string().min(updateVendorModifierGroupResponseProductsItemOneDescriptionMin).max(updateVendorModifierGroupResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(updateVendorModifierGroupResponseProductsItemOneBasePriceCentsMin).max(updateVendorModifierGroupResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(updateVendorModifierGroupResponseProductsItemOnePromoPriceCentsMin).max(updateVendorModifierGroupResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(updateVendorModifierGroupResponseProductsItemOnePrepMinutesMin).max(updateVendorModifierGroupResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(updateVendorModifierGroupResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(updateVendorModifierGroupResponseProductsItemOneIngredientsItemMin).max(updateVendorModifierGroupResponseProductsItemOneIngredientsItemMax)).max(updateVendorModifierGroupResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(updateVendorModifierGroupResponseProductsItemOneAllergensItemMin).max(updateVendorModifierGroupResponseProductsItemOneAllergensItemMax)).max(updateVendorModifierGroupResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(updateVendorModifierGroupResponseProductsItemOneDietaryItemMin).max(updateVendorModifierGroupResponseProductsItemOneDietaryItemMax)).max(updateVendorModifierGroupResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(updateVendorModifierGroupResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(updateVendorModifierGroupResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const DeleteVendorModifierGroupParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const deleteVendorModifierGroupResponseProductsItemOneNameMin = 1;
+export const deleteVendorModifierGroupResponseProductsItemOneNameMax = 100;
+
+export const deleteVendorModifierGroupResponseProductsItemOneDescriptionMin = 1;
+export const deleteVendorModifierGroupResponseProductsItemOneDescriptionMax = 1000;
+
+export const deleteVendorModifierGroupResponseProductsItemOneBasePriceCentsMin = 0;
+export const deleteVendorModifierGroupResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const deleteVendorModifierGroupResponseProductsItemOnePromoPriceCentsMin = 0;
+export const deleteVendorModifierGroupResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const deleteVendorModifierGroupResponseProductsItemOnePrepMinutesMin = 1;
+export const deleteVendorModifierGroupResponseProductsItemOnePrepMinutesMax = 600;
+
+export const deleteVendorModifierGroupResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const deleteVendorModifierGroupResponseProductsItemOneIngredientsItemMin = 1;
+export const deleteVendorModifierGroupResponseProductsItemOneIngredientsItemMax = 60;
+
+export const deleteVendorModifierGroupResponseProductsItemOneIngredientsMax = 40;
+
+export const deleteVendorModifierGroupResponseProductsItemOneAllergensItemMin = 1;
+export const deleteVendorModifierGroupResponseProductsItemOneAllergensItemMax = 60;
+
+export const deleteVendorModifierGroupResponseProductsItemOneAllergensMax = 40;
+
+export const deleteVendorModifierGroupResponseProductsItemOneDietaryItemMin = 1;
+export const deleteVendorModifierGroupResponseProductsItemOneDietaryItemMax = 60;
+
+export const deleteVendorModifierGroupResponseProductsItemOneDietaryMax = 40;
+
+export const deleteVendorModifierGroupResponseProductsItemOnePortionInfoMax = 200;
+
+export const deleteVendorModifierGroupResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const DeleteVendorModifierGroupResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(deleteVendorModifierGroupResponseProductsItemOneNameMin).max(deleteVendorModifierGroupResponseProductsItemOneNameMax),
+  "description": zod.string().min(deleteVendorModifierGroupResponseProductsItemOneDescriptionMin).max(deleteVendorModifierGroupResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(deleteVendorModifierGroupResponseProductsItemOneBasePriceCentsMin).max(deleteVendorModifierGroupResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(deleteVendorModifierGroupResponseProductsItemOnePromoPriceCentsMin).max(deleteVendorModifierGroupResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(deleteVendorModifierGroupResponseProductsItemOnePrepMinutesMin).max(deleteVendorModifierGroupResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(deleteVendorModifierGroupResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(deleteVendorModifierGroupResponseProductsItemOneIngredientsItemMin).max(deleteVendorModifierGroupResponseProductsItemOneIngredientsItemMax)).max(deleteVendorModifierGroupResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(deleteVendorModifierGroupResponseProductsItemOneAllergensItemMin).max(deleteVendorModifierGroupResponseProductsItemOneAllergensItemMax)).max(deleteVendorModifierGroupResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(deleteVendorModifierGroupResponseProductsItemOneDietaryItemMin).max(deleteVendorModifierGroupResponseProductsItemOneDietaryItemMax)).max(deleteVendorModifierGroupResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(deleteVendorModifierGroupResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(deleteVendorModifierGroupResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
+
+
+export const SetVendorOptionAvailabilityParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const SetVendorOptionAvailabilityBody = zod.object({
+  "isAvailable": zod.boolean()
+})
+
+export const setVendorOptionAvailabilityResponseProductsItemOneNameMin = 1;
+export const setVendorOptionAvailabilityResponseProductsItemOneNameMax = 100;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneDescriptionMin = 1;
+export const setVendorOptionAvailabilityResponseProductsItemOneDescriptionMax = 1000;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneBasePriceCentsMin = 0;
+export const setVendorOptionAvailabilityResponseProductsItemOneBasePriceCentsMax = 10000000;
+
+export const setVendorOptionAvailabilityResponseProductsItemOnePromoPriceCentsMin = 0;
+export const setVendorOptionAvailabilityResponseProductsItemOnePromoPriceCentsMax = 10000000;
+
+export const setVendorOptionAvailabilityResponseProductsItemOnePrepMinutesMin = 1;
+export const setVendorOptionAvailabilityResponseProductsItemOnePrepMinutesMax = 600;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneGalleryUrlsMax = 5;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneIngredientsItemMin = 1;
+export const setVendorOptionAvailabilityResponseProductsItemOneIngredientsItemMax = 60;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneIngredientsMax = 40;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneAllergensItemMin = 1;
+export const setVendorOptionAvailabilityResponseProductsItemOneAllergensItemMax = 60;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneAllergensMax = 40;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneDietaryItemMin = 1;
+export const setVendorOptionAvailabilityResponseProductsItemOneDietaryItemMax = 60;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneDietaryMax = 40;
+
+export const setVendorOptionAvailabilityResponseProductsItemOnePortionInfoMax = 200;
+
+export const setVendorOptionAvailabilityResponseProductsItemOneModifierGroupIdsMax = 20;
+
+
+
+export const SetVendorOptionAvailabilityResponse = zod.object({
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "categories": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "parentId": zod.int().nullable(),
+  "isActive": zod.boolean(),
+  "isOwn": zod.boolean().describe('False for marketplace categories'),
+  "productCount": zod.int()
+})),
+  "products": zod.array(zod.object({
+  "name": zod.string().min(setVendorOptionAvailabilityResponseProductsItemOneNameMin).max(setVendorOptionAvailabilityResponseProductsItemOneNameMax),
+  "description": zod.string().min(setVendorOptionAvailabilityResponseProductsItemOneDescriptionMin).max(setVendorOptionAvailabilityResponseProductsItemOneDescriptionMax),
+  "categoryId": zod.int(),
+  "basePriceCents": zod.int().min(setVendorOptionAvailabilityResponseProductsItemOneBasePriceCentsMin).max(setVendorOptionAvailabilityResponseProductsItemOneBasePriceCentsMax),
+  "promoPriceCents": zod.int().min(setVendorOptionAvailabilityResponseProductsItemOnePromoPriceCentsMin).max(setVendorOptionAvailabilityResponseProductsItemOnePromoPriceCentsMax).nullable(),
+  "prepMinutes": zod.int().min(setVendorOptionAvailabilityResponseProductsItemOnePrepMinutesMin).max(setVendorOptionAvailabilityResponseProductsItemOnePrepMinutesMax),
+  "isAvailable": zod.boolean(),
+  "isPublished": zod.boolean(),
+  "imageUrl": zod.string().nullable(),
+  "galleryUrls": zod.array(zod.string()).max(setVendorOptionAvailabilityResponseProductsItemOneGalleryUrlsMax),
+  "ingredients": zod.array(zod.string().min(setVendorOptionAvailabilityResponseProductsItemOneIngredientsItemMin).max(setVendorOptionAvailabilityResponseProductsItemOneIngredientsItemMax)).max(setVendorOptionAvailabilityResponseProductsItemOneIngredientsMax),
+  "allergens": zod.array(zod.string().min(setVendorOptionAvailabilityResponseProductsItemOneAllergensItemMin).max(setVendorOptionAvailabilityResponseProductsItemOneAllergensItemMax)).max(setVendorOptionAvailabilityResponseProductsItemOneAllergensMax),
+  "dietary": zod.array(zod.string().min(setVendorOptionAvailabilityResponseProductsItemOneDietaryItemMin).max(setVendorOptionAvailabilityResponseProductsItemOneDietaryItemMax)).max(setVendorOptionAvailabilityResponseProductsItemOneDietaryMax),
+  "portionInfo": zod.string().max(setVendorOptionAvailabilityResponseProductsItemOnePortionInfoMax).nullable(),
+  "modifierGroupIds": zod.array(zod.int()).max(setVendorOptionAvailabilityResponseProductsItemOneModifierGroupIdsMax).describe('In display order')
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "modifierGroups": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullable(),
+  "minSelect": zod.int(),
+  "maxSelect": zod.int(),
+  "isActive": zod.boolean(),
+  "options": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "priceDeltaCents": zod.int(),
+  "isDefault": zod.boolean(),
+  "isAvailable": zod.boolean()
+})),
+  "productCount": zod.int()
+}))
+})
 
 

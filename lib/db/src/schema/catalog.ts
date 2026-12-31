@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn, boolean, check, index, integer, pgEnum, pgTable, primaryKey, serial, text, timestamp,
+  type AnyPgColumn, boolean, check, customType, index, integer, pgEnum, pgTable, primaryKey, serial, text, timestamp, uuid,
 } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
@@ -48,6 +48,7 @@ export const productsTable = pgTable("products", {
   name: text("name").notNull(),
   description: text("description").notNull(),
   imageUrl: text("image_url"),
+  galleryUrls: text("gallery_urls").array().notNull().default(sql`'{}'::text[]`),
   basePriceCents: integer("base_price_cents").notNull(),
   promoPriceCents: integer("promo_price_cents"),
   isAvailable: boolean("is_available").notNull().default(true),
@@ -64,6 +65,17 @@ export const productsTable = pgTable("products", {
   check("products_price_check", sql`${t.basePriceCents} >= 0 AND (${t.promoPriceCents} IS NULL OR ${t.promoPriceCents} >= 0)`),
 ]);
 
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+// Vendor-uploaded food photos. The browser downsizes them before upload.
+export const productPhotosTable = pgTable("product_photos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  storeId: integer("store_id").notNull().references(() => storesTable.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("product_photos_store_idx").on(t.storeId)]);
+
 export const modifierGroupsTable = pgTable("modifier_groups", {
   id: serial("id").primaryKey(),
   storeId: integer("store_id").notNull().references(() => storesTable.id),
@@ -71,6 +83,7 @@ export const modifierGroupsTable = pgTable("modifier_groups", {
   description: text("description"),
   minSelect: integer("min_select").notNull().default(0),
   maxSelect: integer("max_select").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
 }, (t) => [check("modifier_groups_select_check", sql`${t.minSelect} >= 0 AND ${t.maxSelect} >= 1 AND ${t.minSelect} <= ${t.maxSelect}`)]);
 
 export const modifierOptionsTable = pgTable("modifier_options", {

@@ -32,6 +32,7 @@ See `docs/ARCHITECTURE.md`. Sample data: `pnpm --filter @workspace/scripts run s
 ## Product
 
 Phase 1: browse vendors and food, customise with live price, accounts and roles, admin area. No cart or ordering yet.
+Phase 3: vendors with an approved store manage their menu at `/vendor/menu` (categories, dishes, photos, option groups, availability).
 
 ## User preferences
 
