@@ -31,11 +31,15 @@ Later phases: applications and documents (2); carts, orders, order items with a 
 One customer checkout will create a separate order per vendor, under one parent checkout and one payment.
 Each vendor sees only their own order; refunds and fulfilment reconcile per vendor order.
 
+## Decision: campus delivery and payments
+TableFive includes campus delivery: admin-managed drop zones, scheduled delivery waves, a flat fee, no menu markup, pickup PINs and group orders.
+It sits alongside collection and vendor delivery. Payments use Paystack (test mode during development), connected with the owner's own keys.
+
 ## External services (later phases)
-Payment provider behind an adapter (PayFast, Yoco or Peach), sandbox first; object storage for uploads and verification documents; an email provider for notifications.
+Paystack behind a payment adapter, test mode first; object storage for uploads and verification documents; an email provider for notifications.
 
 ## Risks
-- Splitting one payment across vendors (payouts, commission) depends on the chosen provider.
+- Splitting one payment across vendors (payouts, commission) needs Paystack split payments and vendor subaccounts (not yet verified for this account).
 - Verification documents contain personal information (POPIA): restricted access and a retention policy are needed.
 - Delivery operations are manual until a partner is integrated. No GPS tracking is claimed.
 - Search and listing queries load the whole catalogue; move to database-side search and paging before it grows.
