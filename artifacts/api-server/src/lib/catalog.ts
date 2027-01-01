@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNull, or, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { categoriesTable, db, productsTable, storesTable } from "@workspace/db";
+import { categoriesTable, db, productsTable, storesTable, vendorPayoutAccountsTable } from "@workspace/db";
 import { vendorCanSell } from "./vendorPayoutPolicy";
 
 function isOpenNow(opensAt: string, closesAt: string): boolean {
@@ -12,12 +12,16 @@ function isOpenNow(opensAt: string, closesAt: string): boolean {
 
 /** Only approved, activated, payout-verified stores are ever visible. */
 export async function publicVendors() {
-  const stores = (await db.select().from(storesTable)
+  const [stores, payouts] = await Promise.all([
+    db.select().from(storesTable)
     .where(and(eq(storesTable.status, "approved"), eq(storesTable.setupStatus, "active")))
-    .orderBy(desc(storesTable.createdAt), asc(storesTable.name)))
-    .filter(vendorCanSell);
+    .orderBy(desc(storesTable.createdAt), asc(storesTable.name)),
+    db.select().from(vendorPayoutAccountsTable).where(eq(vendorPayoutAccountsTable.status, "verified")),
+  ]);
+  const payoutByStore = new Map(payouts.map((payout) => [payout.storeId, payout]));
+  const eligibleStores = stores.filter((store) => vendorCanSell(store, payoutByStore.get(store.id)));
   const products = await publicProducts();
-  return stores.map((s) => ({
+  return eligibleStores.map((s) => ({
     ...s,
     isOpen: isOpenNow(s.opensAt, s.closesAt),
     productCount: products.filter((p) => p.storeId === s.id).length,
@@ -40,19 +44,24 @@ export async function publicProducts(...filters: SQL[]) {
     vendorName: storesTable.name,
     vendorSlug: storesTable.slug,
     isSample: storesTable.isSample,
+    store: storesTable,
+    payout: vendorPayoutAccountsTable,
   }).from(productsTable)
     .innerJoin(storesTable, eq(productsTable.storeId, storesTable.id))
+    .innerJoin(vendorPayoutAccountsTable, eq(vendorPayoutAccountsTable.storeId, storesTable.id))
     .innerJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
     .leftJoin(parent, eq(categoriesTable.parentId, parent.id))
     .where(and(
       eq(storesTable.status, "approved"), eq(storesTable.setupStatus, "active"),
-      eq(storesTable.payoutVerified, true), eq(storesTable.onboardingStatus, "active"),
+      eq(vendorPayoutAccountsTable.status, "verified"),
       eq(productsTable.isPublished, true),
       eq(categoriesTable.isActive, true), or(isNull(parent.id), eq(parent.isActive, true)),
       ...filters,
     ))
     .orderBy(asc(productsTable.id));
-  return rows.map(({ product, ...rest }) => ({ ...product, ...rest }));
+  return rows
+    .filter(({ store, payout }) => vendorCanSell(store, payout))
+    .map(({ product, store: _store, payout: _payout, ...rest }) => ({ ...product, ...rest }));
 }
 
 type MenuRow = Awaited<ReturnType<typeof publicProducts>>[number];

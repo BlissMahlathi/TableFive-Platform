@@ -588,19 +588,7 @@ router.patch("/admin/vendor-applications/:id", requireUser, requireAdmin, withRe
           openingDays: before.openingDays,
           deliveryRadiusKm: before.deliveryRadiusKm,
           status: "approved",
-          // Post-approval onboarding starts here. Banking/beneficiary details
-          // are deliberately not collected during the application.
-          onboardingStatus: "approved",
         });
-      } else {
-        // A store created before the payout-onboarding migration may still be
-        // waiting on its post-approval step.
-        await tx.update(storesTable)
-          .set({ onboardingStatus: "approved" })
-          .where(and(
-            eq(storesTable.id, existing.id),
-            eq(storesTable.onboardingStatus, "pending"),
-          ));
       }
       await tx.update(usersTable).set({ role: "vendor" }).where(and(eq(usersTable.id, before.userId), eq(usersTable.role, "customer")));
     }

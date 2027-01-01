@@ -17,8 +17,10 @@ import {
   paymentsTable,
   productsTable,
   storesTable,
+  vendorPayoutAccountsTable,
 } from "@workspace/db";
 import { allowedVendorTransitions, buildOrderTotals, canVendorTransition, type OrderStatus } from "../lib/orderPolicy";
+import { vendorCanSell } from "../lib/vendorPayoutPolicy";
 import {
   getPaymentAdapter, initializePaystackTransaction, PaymentInitializationError,
 } from "../lib/paymentAdapter";
@@ -156,10 +158,12 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       item: cartItemsTable,
       product: productsTable,
       store: storesTable,
+      payout: vendorPayoutAccountsTable,
     })
       .from(cartItemsTable)
       .innerJoin(productsTable, eq(cartItemsTable.productId, productsTable.id))
       .innerJoin(storesTable, eq(cartItemsTable.storeId, storesTable.id))
+      .leftJoin(vendorPayoutAccountsTable, eq(cartItemsTable.storeId, vendorPayoutAccountsTable.storeId))
       .where(eq(cartItemsTable.cartId, cart.id))
       .orderBy(asc(cartItemsTable.storeId), asc(cartItemsTable.id));
 
@@ -196,8 +200,8 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       }>;
     }>();
 
-    for (const { item, product, store } of rows) {
-      if (store.status !== "approved" || store.setupStatus !== "active" || !product.isPublished || !product.isAvailable) {
+    for (const { item, product, store, payout } of rows) {
+      if (!vendorCanSell(store, payout) || !product.isPublished || !product.isAvailable) {
         throw new Refusal(409, `"${product.name}" is no longer available`);
       }
       if (product.stockQuantity !== null) {

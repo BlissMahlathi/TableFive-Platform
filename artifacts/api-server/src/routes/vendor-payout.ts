@@ -1,16 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
+import { auditLogsTable, db, storesTable, vendorPayoutAccountsTable } from "@workspace/db";
+import { requireUser, type AppUser } from "../middlewares/auth";
 import {
-  auditLogsTable, checkoutsTable, db, ordersTable, storesTable,
-} from "@workspace/db";
-import { requireAdmin, requireUser, type AppUser } from "../middlewares/auth";
-import {
-  PaystackError, calculateDynamicSplit, createVendorSubaccount,
-  listSouthAfricanBanks, validateSouthAfricanAccount,
+  PaystackError, createVendorSubaccount, listSouthAfricanBanks, validateSouthAfricanAccount,
 } from "../lib/paystack";
 import {
-  canAccessPayoutSetup, canSubmitBankDetails, canTransitionOnboarding,
-  normalizeBankAccountSubmission, type VendorOnboardingStatus,
+  canAccessPayoutSetup, canSubmitBankDetails, normalizeBankAccountSubmission,
 } from "../lib/vendorPayoutPolicy";
 
 const router: IRouter = Router();
@@ -40,6 +37,19 @@ function withRefusal(handler: (req: Request, res: Response) => Promise<void>) {
 }
 
 type Store = typeof storesTable.$inferSelect;
+type Payout = typeof vendorPayoutAccountsTable.$inferSelect;
+
+function configuredCommissionRate(): number | null {
+  const raw = process.env.TABLEFIVE_VENDOR_COMMISSION_PERCENT;
+  if (!raw?.trim()) return null;
+  const rate = Number(raw);
+  return Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : null;
+}
+
+const setupEnabled = () =>
+  process.env.TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED === "true"
+  && process.env.PAYSTACK_SPLIT_SETTLEMENT_ENABLED === "true"
+  && configuredCommissionRate() !== null;
 
 async function ownStore(user: AppUser): Promise<Store> {
   if (user.role === "customer") throw new Refusal(403, "Vendor access required");
@@ -50,30 +60,51 @@ async function ownStore(user: AppUser): Promise<Store> {
   return store;
 }
 
-function onboardingStatus(store: Store): VendorOnboardingStatus {
-  return store.onboardingStatus;
+async function currentPayout(storeId: number): Promise<Payout | undefined> {
+  const [payout] = await db.select().from(vendorPayoutAccountsTable)
+    .where(eq(vendorPayoutAccountsTable.storeId, storeId)).limit(1);
+  return payout;
 }
 
-/** Public vendor-safe view: deliberately omits commissionRate and bank details. */
-function payoutStateFor(store: Store) {
+function payoutState(store: Store, payout: Payout | undefined) {
   return {
     storeId: store.id,
-    onboardingStatus: store.onboardingStatus,
-    payoutVerified: store.payoutVerified,
-    payoutVerificationStatus: store.payoutVerificationStatus,
-    subaccountCode: store.payoutVerified ? store.subaccountCode : null,
-    canSubmit: canSubmitBankDetails(store),
+    status: payout?.status ?? "not_started",
+    accountHolderName: payout?.accountHolderName ?? null,
+    reviewMessage: payout?.reviewMessage ?? null,
+    hasSubaccount: Boolean(payout?.providerReference.startsWith("ACCT_")),
+    setupEnabled: setupEnabled(),
+    canSubmit: setupEnabled() && canSubmitBankDetails(store, payout),
   };
 }
 
-// ---- Bank list (approved vendors only) ----
+function ensureSetupEnabled(): void {
+  if (!setupEnabled()) {
+    throw new Refusal(503, "Vendor payout setup is disabled until settlement and commission configuration are approved");
+  }
+}
+
+type ValidBankSubmission = Exclude<ReturnType<typeof normalizeBankAccountSubmission>, string>;
+
+async function validateSubmission(input: ValidBankSubmission) {
+  const validation = await validateSouthAfricanAccount({
+    bankCode: input.bankCode,
+    accountNumber: input.accountNumber,
+    accountHolderName: input.accountHolderName,
+    accountType: input.accountType,
+    documentType: input.documentType,
+    documentNumber: input.documentNumber,
+  });
+  if (!validation.verified) {
+    throw new Refusal(422, validation.verificationMessage || "The bank account could not be verified");
+  }
+  return validation;
+}
 
 router.get("/vendor/payout/banks", requireUser, withRefusal(async (_req, res) => {
-  const user = res.locals.user as AppUser;
-  const store = await ownStore(user);
-  if (!canAccessPayoutSetup(store)) {
-    throw new Refusal(403, "Payout setup is only available after your application is approved");
-  }
+  const store = await ownStore(res.locals.user as AppUser);
+  if (!canAccessPayoutSetup(store)) throw new Refusal(403, "Payout setup is only available after approval");
+  ensureSetupEnabled();
   const banks = await listSouthAfricanBanks();
   res.json({
     banks: banks.map((bank) => ({
@@ -86,36 +117,22 @@ router.get("/vendor/payout/banks", requireUser, withRefusal(async (_req, res) =>
   });
 }));
 
-// ---- Payout status ----
-
 router.get("/vendor/payout", requireUser, withRefusal(async (_req, res) => {
-  const user = res.locals.user as AppUser;
-  const store = await ownStore(user);
-  if (!canAccessPayoutSetup(store)) {
-    throw new Refusal(403, "Payout setup is only available after your application is approved");
-  }
-  res.json(payoutStateFor(store));
+  const store = await ownStore(res.locals.user as AppUser);
+  if (!canAccessPayoutSetup(store)) throw new Refusal(403, "Payout setup is only available after approval");
+  res.json(payoutState(store, await currentPayout(store.id)));
 }));
 
-// ---- Validate bank account (client-side submit button helper) ----
-
 router.post("/vendor/payout/validate-account", requireUser, withRefusal(async (req, res) => {
-  const user = res.locals.user as AppUser;
-  const store = await ownStore(user);
-  if (!canSubmitBankDetails(store)) {
-    throw new Refusal(403, "Your application must be approved before you can verify banking details");
-  }
+  const store = await ownStore(res.locals.user as AppUser);
   const parsed = normalizeBankAccountSubmission(req.body);
   if (typeof parsed === "string") throw new Refusal(400, parsed);
-
-  const validation = await validateSouthAfricanAccount({
-    bankCode: parsed.bankCode,
-    accountNumber: parsed.accountNumber,
-    accountHolderName: parsed.accountHolderName,
-    accountType: parsed.accountType,
-    documentType: parsed.documentType,
-    documentNumber: parsed.documentNumber,
-  });
+  const payout = await currentPayout(store.id);
+  if (!canSubmitBankDetails(store, payout)) {
+    throw new Refusal(409, "A payout request already exists; contact the review team before changing details");
+  }
+  ensureSetupEnabled();
+  const validation = await validateSubmission(parsed);
   res.json({
     verified: validation.verified,
     message: validation.verificationMessage,
@@ -128,175 +145,99 @@ router.post("/vendor/payout/validate-account", requireUser, withRefusal(async (r
   });
 }));
 
-// ---- Submit banking details -> validate -> create subaccount ----
-
 router.post("/vendor/payout/setup", requireUser, withRefusal(async (req, res) => {
   const user = res.locals.user as AppUser;
   const parsed = normalizeBankAccountSubmission(req.body);
   if (typeof parsed === "string") throw new Refusal(400, parsed);
-
   const store = await ownStore(user);
-  if (!canSubmitBankDetails(store)) {
-    throw new Refusal(403, "Your application must be approved before you can submit banking details");
+  const existing = await currentPayout(store.id);
+  if (!canSubmitBankDetails(store, existing)) {
+    throw new Refusal(409, "A payout request already exists; contact the review team before changing details");
   }
+  ensureSetupEnabled();
+  const validation = await validateSubmission(parsed);
 
-  const current = onboardingStatus(store);
-  if (current !== "approved" && !canTransitionOnboarding(current, "verification_pending")) {
-    throw new Refusal(409, "Your payout details cannot be updated right now");
-  }
-
-  // Validate before creating the subaccount; the raw number is never persisted.
-  const validation = await validateSouthAfricanAccount({
-    bankCode: parsed.bankCode,
-    accountNumber: parsed.accountNumber,
-    accountHolderName: parsed.accountHolderName,
-    accountType: parsed.accountType,
-    documentType: parsed.documentType,
-    documentNumber: parsed.documentNumber,
+  // Reserve one request per store before creating the provider subaccount.
+  // If Paystack times out after accepting the request, the pending row prevents
+  // a retry from silently creating a second subaccount.
+  const reservation = `PAYOUT-${store.id}-${randomUUID()}`;
+  const reserved = await db.transaction(async (tx) => {
+    const [lockedStore] = await tx.select().from(storesTable)
+      .where(eq(storesTable.id, store.id)).for("update");
+    if (!lockedStore || lockedStore.status !== "approved") {
+      throw new Refusal(409, "The store is no longer eligible for payout setup");
+    }
+    const [lockedPayout] = await tx.select().from(vendorPayoutAccountsTable)
+      .where(eq(vendorPayoutAccountsTable.storeId, store.id)).for("update");
+    if (!canSubmitBankDetails(lockedStore, lockedPayout)) {
+      throw new Refusal(409, "A payout request already exists; contact the review team before changing details");
+    }
+    const values = {
+      storeId: store.id,
+      provider: "paystack",
+      providerReference: reservation,
+      status: "pending_verification" as const,
+      accountHolderName: parsed.accountHolderName,
+      accountHolderVerifiedAt: null,
+      reviewMessage: null,
+      updatedAt: new Date(),
+    };
+    if (lockedPayout) {
+      const [updated] = await tx.update(vendorPayoutAccountsTable)
+        .set(values).where(eq(vendorPayoutAccountsTable.id, lockedPayout.id)).returning();
+      return updated!;
+    }
+    const [created] = await tx.insert(vendorPayoutAccountsTable).values(values).returning();
+    return created!;
   });
 
-  if (!validation.verified) {
-    throw new Refusal(422, validation.verificationMessage || "The bank account could not be verified");
+  let subaccount;
+  try {
+    subaccount = await createVendorSubaccount({
+      businessName: store.name,
+      bankCode: parsed.bankCode,
+      accountNumber: parsed.accountNumber,
+      // The marketplace commission and split settlement remain disabled until
+      // the commercial model is explicitly configured.
+      percentageCharge: configuredCommissionRate()!,
+      contactEmail: store.contactEmail,
+      contactName: store.ownerName,
+      contactPhone: store.whatsappNumber,
+      description: `${store.name} TableFive vendor payouts`,
+    });
+  } catch {
+    await db.update(vendorPayoutAccountsTable).set({
+      status: "action_required",
+      reviewMessage: "Provider setup did not complete. Contact TableFive before retrying.",
+      updatedAt: new Date(),
+    }).where(eq(vendorPayoutAccountsTable.id, reserved.id));
+    throw new Refusal(503, "Payout setup did not complete. Contact TableFive before retrying.");
   }
-
-  const subaccount = await createVendorSubaccount({
-    businessName: store.name,
-    bankCode: parsed.bankCode,
-    accountNumber: parsed.accountNumber,
-    percentageCharge: Number(store.commissionRate),
-    contactEmail: store.contactEmail,
-    contactName: store.ownerName,
-    contactPhone: store.whatsappNumber,
-    description: `${store.name} TableFive vendor payouts`,
-  });
 
   const updated = await db.transaction(async (tx) => {
-    const [locked] = await tx.select().from(storesTable)
-      .where(eq(storesTable.id, store.id)).for("update");
-    if (!locked) throw new Refusal(404, "Store not found");
-    if (!canSubmitBankDetails(locked)) {
-      throw new Refusal(409, "Your payout setup is no longer accepting changes");
+    const [locked] = await tx.select().from(vendorPayoutAccountsTable)
+      .where(eq(vendorPayoutAccountsTable.id, reserved.id)).for("update");
+    if (!locked || locked.providerReference !== reservation || locked.status !== "pending_verification") {
+      throw new Refusal(409, "Payout setup changed while Paystack was processing the request");
     }
-
-    // approved -> payout_setup -> verification_pending are the required
-    // sequential states. The DB trigger allows one step at a time.
-    if (locked.onboardingStatus === "approved") {
-      await tx.update(storesTable).set({ onboardingStatus: "payout_setup" })
-        .where(eq(storesTable.id, locked.id));
-    }
-
-    // Any new bank details reset verification; the vendor is not paid out
-    // until an administrator (or the verification flow) confirms the change.
-    const [row] = await tx.update(storesTable).set({
-      onboardingStatus: "verification_pending",
-      subaccountCode: subaccount.subaccountCode,
-      payoutVerified: false,
-      payoutVerificationStatus: "pending",
-    }).where(eq(storesTable.id, locked.id)).returning();
-
+    const [row] = await tx.update(vendorPayoutAccountsTable).set({
+      providerReference: subaccount.subaccountCode,
+      accountHolderVerifiedAt: new Date(),
+      reviewMessage: null,
+      updatedAt: new Date(),
+    }).where(eq(vendorPayoutAccountsTable.id, locked.id)).returning();
     await tx.insert(auditLogsTable).values({
       actorUserId: user.id,
-      action: "vendor_payout.details_submitted",
-      // Never log the account number. Only the provider reference is safe.
-      detail: `${store.name} (store ${store.id}) subaccount ${subaccount.subaccountCode}`,
+      action: "vendor_payout.subaccount_created",
+      detail: `${store.name} (store ${store.id})`,
     });
     return row!;
   });
 
   res.json({
-    ...payoutStateFor(updated),
-    validation: {
-      verified: validation.verified,
-      message: validation.verificationMessage,
-    },
-  });
-}));
-
-// ---- Admin verification of payout (optional manual approval) ----
-
-router.patch("/admin/vendor-onboarding/:storeId/payout-verify", requireUser, requireAdmin, withRefusal(async (req, res) => {
-  const storeId = Number(req.params.storeId);
-  if (!Number.isInteger(storeId) || storeId < 1) throw new Refusal(404, "Store not found");
-  const raw = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
-  const action = raw.action;
-  const message = typeof raw.message === "string" ? raw.message.trim().slice(0, 1000) : "";
-  if (action !== "approve" && action !== "request_changes") {
-    throw new Refusal(400, "Choose approve or request_changes");
-  }
-  if (action === "request_changes" && !message) {
-    throw new Refusal(400, "Add a note explaining what the vendor must change");
-  }
-  const actor = res.locals.user as AppUser;
-  const [store] = await db.select().from(storesTable).where(eq(storesTable.id, storeId)).limit(1);
-  if (!store) throw new Refusal(404, "Store not found");
-  if (!store.subaccountCode) throw new Refusal(409, "The vendor has not submitted banking details yet");
-
-  const [updated] = await db.update(storesTable).set({
-    payoutVerified: action === "approve",
-    payoutVerificationStatus: action === "approve" ? "verified" : "action_required",
-    onboardingStatus: action === "approve" ? "active" : "payout_setup",
-  }).where(eq(storesTable.id, store.id)).returning();
-
-  await db.insert(auditLogsTable).values({
-    actorUserId: actor.id,
-    action: `vendor_payout.${action === "approve" ? "verified" : "changes_requested"}`,
-    detail: `${store.name} (store ${store.id})${message ? `: ${message}` : ""}`,
-  });
-  res.json(payoutStateFor(updated!));
-}));
-
-// ---- Dynamic multi-split payload for a checkout ----
-
-router.post("/checkout/split", requireUser, withRefusal(async (req, res) => {
-  const user = res.locals.user as AppUser;
-  const raw = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
-  const checkoutId = Number(raw.checkoutId);
-  if (!Number.isInteger(checkoutId) || checkoutId < 1) throw new Refusal(400, "Choose a checkout");
-
-  const [checkout] = await db.select().from(checkoutsTable).where(and(
-    eq(checkoutsTable.id, checkoutId),
-    eq(checkoutsTable.customerUserId, user.id),
-  ));
-  if (!checkout) throw new Refusal(404, "Checkout not found");
-
-  const orders = await db.select({
-    storeId: ordersTable.storeId,
-    subtotalCents: ordersTable.subtotalCents,
-  }).from(ordersTable).where(eq(ordersTable.checkoutId, checkout.id));
-
-  if (!orders.length) throw new Refusal(409, "This checkout has no vendor orders");
-  const storeIds = [...new Set(orders.map((order) => order.storeId))];
-  const stores = await db.select().from(storesTable).where(inArray(storesTable.id, storeIds));
-
-  const missingPayout = stores.filter((store) => !store.payoutVerified || !store.subaccountCode);
-  if (missingPayout.length) {
-    throw new Refusal(409, `Payout setup is incomplete for: ${missingPayout.map((s) => s.name).join(", ")}`);
-  }
-
-  const vendors = orders.map((order) => {
-    const store = stores.find((item) => item.id === order.storeId)!;
-    return {
-      storeId: store.id,
-      subaccountCode: store.subaccountCode!,
-      foodSubtotalCents: order.subtotalCents,
-      commissionRate: Number(store.commissionRate),
-    };
-  });
-
-  const { split, shares, platformCommissionCents } = calculateDynamicSplit({
-    reference: `${checkout.reference}-SPLIT`,
-    name: `TableFive checkout ${checkout.reference}`,
-    vendors,
-  });
-
-  res.json({
-    checkoutId: checkout.id,
-    reference: checkout.reference,
-    totalCents: checkout.totalCents,
-    deliveryFeeCents: checkout.deliveryFeeCents,
-    platformCommissionCents,
-    shares,
-    split,
+    ...payoutState(store, updated),
+    validation: { verified: validation.verified, message: validation.verificationMessage },
+    settlementEnabled: false,
   });
 }));
 

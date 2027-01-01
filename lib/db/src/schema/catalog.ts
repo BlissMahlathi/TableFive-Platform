@@ -34,14 +34,6 @@ export const storesTable = pgTable("stores", {
   deliveryFeeCents: integer("delivery_fee_cents").notNull().default(0),
   setupStatus: vendorSetupStatusEnum("setup_status").notNull().default("in_progress"),
   activatedAt: timestamp("activated_at", { withTimezone: true }),
-  // Post-approval payout onboarding. Raw bank details stay with Paystack; only
-  // the subaccount reference and verification outcome are stored.
-  onboardingStatus: vendorOnboardingStatusEnum("onboarding_status").notNull().default("pending"),
-  subaccountCode: text("subaccount_code"),
-  payoutVerified: boolean("payout_verified").notNull().default(false),
-  payoutVerificationStatus: text("payout_verification_status"),
-  // Percentage TableFive keeps from each vendor's food subtotal. Admin-only.
-  commissionRate: numeric("commission_rate", { precision: 5, scale: 2, mode: "number" }).notNull().default(10),
   ownerName: text("owner_name"),
   contactEmail: text("contact_email"),
   whatsappNumber: text("whatsapp_number"),

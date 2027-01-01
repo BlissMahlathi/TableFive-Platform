@@ -10,6 +10,7 @@ import {
   productModifierGroupsTable,
   productsTable,
   storesTable,
+  vendorPayoutAccountsTable,
 } from "@workspace/db";
 import {
   groupCartByVendor,
@@ -142,10 +143,12 @@ async function loadCart(userId: AppUser["id"]) {
     item: cartItemsTable,
     product: productsTable,
     store: storesTable,
+    payout: vendorPayoutAccountsTable,
   })
     .from(cartItemsTable)
     .innerJoin(productsTable, eq(cartItemsTable.productId, productsTable.id))
     .innerJoin(storesTable, eq(cartItemsTable.storeId, storesTable.id))
+    .leftJoin(vendorPayoutAccountsTable, eq(cartItemsTable.storeId, vendorPayoutAccountsTable.storeId))
     .where(eq(cartItemsTable.cartId, cart.id))
     .orderBy(asc(cartItemsTable.createdAt), asc(cartItemsTable.id));
 
@@ -167,12 +170,12 @@ async function loadCart(userId: AppUser["id"]) {
     .where(inArray(cartItemModifiersTable.cartItemId, itemIds))
     .orderBy(asc(modifierGroupsTable.id), asc(modifierOptionsTable.sortOrder), asc(modifierOptionsTable.id));
 
-  const items: CartItemDTO[] = rows.map(({ item, product, store }) => {
+  const items: CartItemDTO[] = rows.map(({ item, product, store, payout }) => {
     const unitPriceCents = product.promoPriceCents ?? product.basePriceCents;
     const mods = modifierRows.filter((m) => m.cartItemId === item.id);
     const extrasCents = mods.reduce((sum, m) => sum + m.priceDeltaCents, 0);
     const allModsAvailable = mods.every((m) => m.isAvailable);
-    const isAvailable = vendorCanSell(store)
+    const isAvailable = vendorCanSell(store, payout)
       && product.isPublished && product.isAvailable && allModsAvailable;
 
     return {
@@ -215,12 +218,13 @@ router.post("/cart/items", requireUser, withRefusal(async (req, res) => {
   const data = parseAddCartItem(req.body);
   if (!data) throw new Refusal(400, "Check the dish details and try again");
 
-  const [found] = await db.select({ product: productsTable, store: storesTable })
+  const [found] = await db.select({ product: productsTable, store: storesTable, payout: vendorPayoutAccountsTable })
     .from(productsTable)
     .innerJoin(storesTable, eq(productsTable.storeId, storesTable.id))
+    .leftJoin(vendorPayoutAccountsTable, eq(productsTable.storeId, vendorPayoutAccountsTable.storeId))
     .where(eq(productsTable.id, data.productId));
 
-  if (!found || !vendorCanSell(found.store) || !found.product.isPublished) {
+  if (!found || !vendorCanSell(found.store, found.payout) || !found.product.isPublished) {
     throw new Refusal(404, "Dish not found");
   }
   if (!found.product.isAvailable) {

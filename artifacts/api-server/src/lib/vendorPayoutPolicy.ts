@@ -1,39 +1,5 @@
 import type { PaystackAccountType } from "./paystack";
 
-export type VendorOnboardingStatus =
-  | "pending"
-  | "approved"
-  | "payout_setup"
-  | "verification_pending"
-  | "active";
-
-export const ONBOARDING_SEQUENCE: VendorOnboardingStatus[] = [
-  "pending",
-  "approved",
-  "payout_setup",
-  "verification_pending",
-  "active",
-];
-
-const FORWARD_TRANSITIONS: Record<VendorOnboardingStatus, VendorOnboardingStatus[]> = {
-  pending: ["approved"],
-  approved: ["payout_setup"],
-  payout_setup: ["verification_pending"],
-  verification_pending: ["active", "payout_setup"],
-  active: ["payout_setup", "verification_pending"],
-};
-
-/**
- * Forward progress through the required sequence plus deliberate resets when
- * bank details change or verification fails.
- */
-export function canTransitionOnboarding(
-  from: VendorOnboardingStatus,
-  to: VendorOnboardingStatus,
-): boolean {
-  return from === to || (FORWARD_TRANSITIONS[from]?.includes(to) ?? false);
-}
-
 export type BankAccountSubmission = {
   bankCode: string;
   bankName: string;
@@ -84,37 +50,26 @@ export function normalizeBankAccountSubmission(raw: unknown): BankAccountSubmiss
   };
 }
 
-/**
- * A vendor may only trade when the store is approved, activated, and its
- * payout account is verified. Sample/legacy active stores are marked verified
- * by the migration.
- */
+/** A vendor may trade only after approval, activation, and verified payout setup. */
 export function vendorCanSell(store: {
   status: string;
   setupStatus: string;
-  payoutVerified: boolean;
-  onboardingStatus: string;
-}): boolean {
+}, payout?: { status: string; providerReference: string } | null): boolean {
   return store.status === "approved"
     && store.setupStatus === "active"
-    && store.payoutVerified
-    && store.onboardingStatus === "active";
+    && payout?.status === "verified"
+    && payout.providerReference.startsWith("ACCT_");
 }
 
 /** Only the owner of an approved store may reach payout setup. */
-export function canAccessPayoutSetup(store: {
-  status: string;
-  onboardingStatus: string;
-}): boolean {
-  return store.status === "approved"
-    && store.onboardingStatus !== "pending";
+export function canAccessPayoutSetup(store: { status: string }): boolean {
+  return store.status === "approved";
 }
 
-/** Bank details may be submitted/resubmitted once an admin approved the vendor. */
+/** A payout setup can only begin before a request has been recorded. */
 export function canSubmitBankDetails(store: {
   status: string;
-  onboardingStatus: string;
-}): boolean {
+}, payout?: { status: string; providerReference?: string } | null): boolean {
   return canAccessPayoutSetup(store)
-    && ["approved", "payout_setup", "verification_pending", "active"].includes(store.onboardingStatus);
+    && (!payout || payout.status === "not_started");
 }
