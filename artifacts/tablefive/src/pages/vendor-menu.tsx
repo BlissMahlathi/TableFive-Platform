@@ -5,6 +5,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Categories } from "@/components/vendor/categories";
 import { Dishes } from "@/components/vendor/dishes";
 import { OptionGroups } from "@/components/vendor/option-groups";
+import { VendorOrdersPanel } from "@/components/vendor/orders";
+import { StoreProfilePanel } from "@/components/vendor/store-profile";
 import { useSession, useTitle } from "@/hooks/use-session";
 import { errorMessage, errorStatus } from "@/lib/format";
 
@@ -47,20 +49,33 @@ export default function VendorMenuPage() {
   return (
     <div className="shell max-w-3xl pt-8 md:pt-12">
       <h1 className="break-words text-4xl font-extrabold tracking-tight md:text-5xl">{menu.data.storeName}</h1>
-      <Link href={`/vendors/${menu.data.storeSlug}`} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
-        View your storefront
-      </Link>
+      <div className="flex flex-wrap gap-4">
+        <Link href={`/vendors/${menu.data.storeSlug}`} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
+          View your storefront
+        </Link>
+        <Link href="/vendor/onboarding" className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">
+          Store setup and activation
+        </Link>
+      </div>
       <Tabs defaultValue="dishes" className="mt-4">
         <TabsList className="h-auto flex-wrap justify-start rounded-2xl">
           {TABS.map(([value, label]) => (
             <TabsTrigger key={value} value={value} className="min-h-11 px-4 text-base" data-testid={`tab-${value}`}>{label}</TabsTrigger>
           ))}
+          <TabsTrigger value="orders" className="min-h-11 px-4 text-base" data-testid="tab-orders">Orders</TabsTrigger>
+          <TabsTrigger value="store" className="min-h-11 px-4 text-base" data-testid="tab-store">Store profile</TabsTrigger>
         </TabsList>
         {TABS.map(([value, , Panel]) => (
           <TabsContent key={value} value={value} className="mt-6">
             <Panel menu={menu.data} />
           </TabsContent>
         ))}
+        <TabsContent value="orders" className="mt-6">
+          <VendorOrdersPanel />
+        </TabsContent>
+        <TabsContent value="store" className="mt-6">
+          <StoreProfilePanel />
+        </TabsContent>
       </Tabs>
     </div>
   );

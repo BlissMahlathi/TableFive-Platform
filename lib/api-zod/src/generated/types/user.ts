@@ -8,7 +8,7 @@
 import type { Role } from './role';
 
 export interface User {
-  id: number;
+  id: string;
   email: string;
   /** @nullable */
   name: string | null;

@@ -26,12 +26,14 @@ import type {
 
 import type {
   AdminOverview,
+  AdminVendorOnboarding,
   ApiErrorBody,
   AuditEntry,
   Availability,
   Category,
   CategoryInput,
   CategoryOrder,
+  GetVendorLogo200,
   HealthStatus,
   ListProductsParams,
   ListVendorsParams,
@@ -41,9 +43,27 @@ import type {
   ProductDetail,
   ProductInput,
   RoleChange,
+  UploadVendorLogo200,
   User,
   Vendor,
+  VendorApplication,
+  VendorApplicationDecision,
+  VendorApplicationDocument,
+  VendorApplicationDraft,
+  VendorApplicationDraftPatch,
+  VendorApplicationInput,
+  VendorApplicationReview,
+  VendorApplicationState,
+  VendorDocumentDecision,
+  VendorDocumentRequirement,
+  VendorDocumentRequirementInput,
   VendorMenu,
+  VendorOnboardingState,
+  VendorPayoutAccount,
+  VendorPayoutDecision,
+  VendorPayoutVerificationInput,
+  VendorStore,
+  VendorStoreInput,
   VendorStorefront
 } from './api.schemas';
 
@@ -176,6 +196,100 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCheckStorageHealthUrl = () => {
+
+
+
+
+  return `/api/storage/health`
+}
+
+export const checkStorageHealth = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getCheckStorageHealthUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckStorageHealthQueryKey = () => {
+    return [
+    `/api/storage/health`
+    ] as const;
+    }
+
+
+export const getCheckStorageHealthQueryOptions = <TData = Awaited<ReturnType<typeof checkStorageHealth>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkStorageHealth>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCheckStorageHealthQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof checkStorageHealth>>> = ({ signal }) => checkStorageHealth({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof checkStorageHealth>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CheckStorageHealthQueryResult = NonNullable<Awaited<ReturnType<typeof checkStorageHealth>>>
+export type CheckStorageHealthQueryError = ErrorType<void>
+
+
+export function useCheckStorageHealth<TData = Awaited<ReturnType<typeof checkStorageHealth>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkStorageHealth>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkStorageHealth>>,
+          TError,
+          Awaited<ReturnType<typeof checkStorageHealth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCheckStorageHealth<TData = Awaited<ReturnType<typeof checkStorageHealth>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkStorageHealth>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkStorageHealth>>,
+          TError,
+          Awaited<ReturnType<typeof checkStorageHealth>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCheckStorageHealth<TData = Awaited<ReturnType<typeof checkStorageHealth>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkStorageHealth>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCheckStorageHealth<TData = Awaited<ReturnType<typeof checkStorageHealth>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkStorageHealth>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCheckStorageHealthQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -1048,7 +1162,7 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
 
 
 
-export const getUpdateUserRoleUrl = (id: number,) => {
+export const getUpdateUserRoleUrl = (id: string,) => {
 
 
 
@@ -1056,7 +1170,7 @@ export const getUpdateUserRoleUrl = (id: number,) => {
   return `/api/admin/users/${id}/role`
 }
 
-export const updateUserRole = async (id: number,
+export const updateUserRole = async (id: string,
     roleChange: RoleChange, options?: Parameters<typeof customFetch>[1]): Promise<User> => {
 
   return customFetch<User>(getUpdateUserRoleUrl(id),
@@ -1104,7 +1218,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateUserRoleMutationResult = NonNullable<Awaited<ReturnType<typeof updateUserRole>>>
     export type UpdateUserRoleMutationBody = BodyType<RoleChange>
     export type UpdateUserRoleMutationError = ErrorType<ApiErrorBody>
-    export type UpdateUserRoleMutationVariables = {id: number;data: BodyType<RoleChange>}
+    export type UpdateUserRoleMutationVariables = {id: string;data: BodyType<RoleChange>}
 
     export const useUpdateUserRole = <TError = ErrorType<ApiErrorBody>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUserRole>>, TError,UpdateUserRoleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -1210,6 +1324,1913 @@ export function useListAuditLog<TData = Awaited<ReturnType<typeof listAuditLog>>
 
 
 
+
+export const getListVendorApplicationsUrl = () => {
+
+
+
+
+  return `/api/admin/vendor-applications`
+}
+
+export const listVendorApplications = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorApplicationReview[]> => {
+
+  return customFetch<VendorApplicationReview[]>(getListVendorApplicationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVendorApplicationsQueryKey = () => {
+    return [
+    `/api/admin/vendor-applications`
+    ] as const;
+    }
+
+
+export const getListVendorApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listVendorApplications>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVendorApplicationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVendorApplications>>> = ({ signal }) => listVendorApplications({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVendorApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListVendorApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listVendorApplications>>>
+export type ListVendorApplicationsQueryError = ErrorType<unknown>
+
+
+export function useListVendorApplications<TData = Awaited<ReturnType<typeof listVendorApplications>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendorApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listVendorApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorApplications<TData = Awaited<ReturnType<typeof listVendorApplications>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendorApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listVendorApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorApplications<TData = Awaited<ReturnType<typeof listVendorApplications>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorApplications<TData = Awaited<ReturnType<typeof listVendorApplications>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplications>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListVendorApplicationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReviewVendorApplicationUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/vendor-applications/${id}`
+}
+
+export const reviewVendorApplication = async (id: number,
+    vendorApplicationDecision: VendorApplicationDecision, options?: Parameters<typeof customFetch>[1]): Promise<VendorApplicationReview> => {
+
+  return customFetch<VendorApplicationReview>(getReviewVendorApplicationUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorApplicationDecision)
+  }
+);}
+
+
+
+
+
+export const getReviewVendorApplicationMutationKey = () => ['reviewVendorApplication'] as const;
+
+export const getReviewVendorApplicationMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewVendorApplication>>, TError,ReviewVendorApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewVendorApplication>>, TError,ReviewVendorApplicationMutationVariables, TContext> => {
+
+const mutationKey = getReviewVendorApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewVendorApplication>>, ReviewVendorApplicationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reviewVendorApplication(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewVendorApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof reviewVendorApplication>>>
+    export type ReviewVendorApplicationMutationBody = BodyType<VendorApplicationDecision>
+    export type ReviewVendorApplicationMutationError = ErrorType<ApiErrorBody>
+    export type ReviewVendorApplicationMutationVariables = {id: number;data: BodyType<VendorApplicationDecision>}
+
+    export const useReviewVendorApplication = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewVendorApplication>>, TError,ReviewVendorApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewVendorApplication>>,
+        TError,
+        ReviewVendorApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewVendorApplicationMutationOptions(options), queryClient);
+    }
+
+export const getListVendorDocumentRequirementsUrl = () => {
+
+
+
+
+  return `/api/admin/vendor-document-requirements`
+}
+
+export const listVendorDocumentRequirements = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorDocumentRequirement[]> => {
+
+  return customFetch<VendorDocumentRequirement[]>(getListVendorDocumentRequirementsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVendorDocumentRequirementsQueryKey = () => {
+    return [
+    `/api/admin/vendor-document-requirements`
+    ] as const;
+    }
+
+
+export const getListVendorDocumentRequirementsQueryOptions = <TData = Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVendorDocumentRequirementsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVendorDocumentRequirements>>> = ({ signal }) => listVendorDocumentRequirements({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListVendorDocumentRequirementsQueryResult = NonNullable<Awaited<ReturnType<typeof listVendorDocumentRequirements>>>
+export type ListVendorDocumentRequirementsQueryError = ErrorType<unknown>
+
+
+export function useListVendorDocumentRequirements<TData = Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendorDocumentRequirements>>,
+          TError,
+          Awaited<ReturnType<typeof listVendorDocumentRequirements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorDocumentRequirements<TData = Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendorDocumentRequirements>>,
+          TError,
+          Awaited<ReturnType<typeof listVendorDocumentRequirements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorDocumentRequirements<TData = Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorDocumentRequirements<TData = Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorDocumentRequirements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListVendorDocumentRequirementsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateVendorDocumentRequirementUrl = () => {
+
+
+
+
+  return `/api/admin/vendor-document-requirements`
+}
+
+export const createVendorDocumentRequirement = async (vendorDocumentRequirementInput: VendorDocumentRequirementInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorDocumentRequirement> => {
+
+  return customFetch<VendorDocumentRequirement>(getCreateVendorDocumentRequirementUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorDocumentRequirementInput)
+  }
+);}
+
+
+
+
+
+export const getCreateVendorDocumentRequirementMutationKey = () => ['createVendorDocumentRequirement'] as const;
+
+export const getCreateVendorDocumentRequirementMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendorDocumentRequirement>>, TError,CreateVendorDocumentRequirementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createVendorDocumentRequirement>>, TError,CreateVendorDocumentRequirementMutationVariables, TContext> => {
+
+const mutationKey = getCreateVendorDocumentRequirementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVendorDocumentRequirement>>, CreateVendorDocumentRequirementMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createVendorDocumentRequirement(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateVendorDocumentRequirementMutationResult = NonNullable<Awaited<ReturnType<typeof createVendorDocumentRequirement>>>
+    export type CreateVendorDocumentRequirementMutationBody = BodyType<VendorDocumentRequirementInput>
+    export type CreateVendorDocumentRequirementMutationError = ErrorType<unknown>
+    export type CreateVendorDocumentRequirementMutationVariables = {data: BodyType<VendorDocumentRequirementInput>}
+
+    export const useCreateVendorDocumentRequirement = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVendorDocumentRequirement>>, TError,CreateVendorDocumentRequirementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createVendorDocumentRequirement>>,
+        TError,
+        CreateVendorDocumentRequirementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateVendorDocumentRequirementMutationOptions(options), queryClient);
+    }
+
+export const getUpdateVendorDocumentRequirementUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/vendor-document-requirements/${id}`
+}
+
+export const updateVendorDocumentRequirement = async (id: number,
+    vendorDocumentRequirementInput: VendorDocumentRequirementInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorDocumentRequirement> => {
+
+  return customFetch<VendorDocumentRequirement>(getUpdateVendorDocumentRequirementUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorDocumentRequirementInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateVendorDocumentRequirementMutationKey = () => ['updateVendorDocumentRequirement'] as const;
+
+export const getUpdateVendorDocumentRequirementMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorDocumentRequirement>>, TError,UpdateVendorDocumentRequirementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVendorDocumentRequirement>>, TError,UpdateVendorDocumentRequirementMutationVariables, TContext> => {
+
+const mutationKey = getUpdateVendorDocumentRequirementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVendorDocumentRequirement>>, UpdateVendorDocumentRequirementMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateVendorDocumentRequirement(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVendorDocumentRequirementMutationResult = NonNullable<Awaited<ReturnType<typeof updateVendorDocumentRequirement>>>
+    export type UpdateVendorDocumentRequirementMutationBody = BodyType<VendorDocumentRequirementInput>
+    export type UpdateVendorDocumentRequirementMutationError = ErrorType<unknown>
+    export type UpdateVendorDocumentRequirementMutationVariables = {id: number;data: BodyType<VendorDocumentRequirementInput>}
+
+    export const useUpdateVendorDocumentRequirement = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorDocumentRequirement>>, TError,UpdateVendorDocumentRequirementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateVendorDocumentRequirement>>,
+        TError,
+        UpdateVendorDocumentRequirementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateVendorDocumentRequirementMutationOptions(options), queryClient);
+    }
+
+export const getListVendorApplicationDocumentsUrl = (id: number,) => {
+
+
+
+
+  return `/api/admin/vendor-applications/${id}/documents`
+}
+
+export const listVendorApplicationDocuments = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<VendorApplicationDocument[]> => {
+
+  return customFetch<VendorApplicationDocument[]>(getListVendorApplicationDocumentsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVendorApplicationDocumentsQueryKey = (id: number,) => {
+    return [
+    `/api/admin/vendor-applications/${id}/documents`
+    ] as const;
+    }
+
+
+export const getListVendorApplicationDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVendorApplicationDocumentsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVendorApplicationDocuments>>> = ({ signal }) => listVendorApplicationDocuments(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListVendorApplicationDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listVendorApplicationDocuments>>>
+export type ListVendorApplicationDocumentsQueryError = ErrorType<unknown>
+
+
+export function useListVendorApplicationDocuments<TData = Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError = ErrorType<unknown>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendorApplicationDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listVendorApplicationDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorApplicationDocuments<TData = Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendorApplicationDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listVendorApplicationDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorApplicationDocuments<TData = Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorApplicationDocuments<TData = Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorApplicationDocuments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListVendorApplicationDocumentsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReviewVendorApplicationDocumentUrl = (id: number,
+    documentId: number,) => {
+
+
+
+
+  return `/api/admin/vendor-applications/${id}/documents/${documentId}`
+}
+
+export const reviewVendorApplicationDocument = async (id: number,
+    documentId: number,
+    vendorDocumentDecision: VendorDocumentDecision, options?: Parameters<typeof customFetch>[1]): Promise<VendorApplicationDocument> => {
+
+  return customFetch<VendorApplicationDocument>(getReviewVendorApplicationDocumentUrl(id,documentId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorDocumentDecision)
+  }
+);}
+
+
+
+
+
+export const getReviewVendorApplicationDocumentMutationKey = () => ['reviewVendorApplicationDocument'] as const;
+
+export const getReviewVendorApplicationDocumentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewVendorApplicationDocument>>, TError,ReviewVendorApplicationDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewVendorApplicationDocument>>, TError,ReviewVendorApplicationDocumentMutationVariables, TContext> => {
+
+const mutationKey = getReviewVendorApplicationDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewVendorApplicationDocument>>, ReviewVendorApplicationDocumentMutationVariables> = (props) => {
+          const {id,documentId,data} = props ?? {};
+
+          return  reviewVendorApplicationDocument(id,documentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewVendorApplicationDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof reviewVendorApplicationDocument>>>
+    export type ReviewVendorApplicationDocumentMutationBody = BodyType<VendorDocumentDecision>
+    export type ReviewVendorApplicationDocumentMutationError = ErrorType<unknown>
+    export type ReviewVendorApplicationDocumentMutationVariables = {id: number;documentId: number;data: BodyType<VendorDocumentDecision>}
+
+    export const useReviewVendorApplicationDocument = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewVendorApplicationDocument>>, TError,ReviewVendorApplicationDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewVendorApplicationDocument>>,
+        TError,
+        ReviewVendorApplicationDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewVendorApplicationDocumentMutationOptions(options), queryClient);
+    }
+
+export const getDownloadVendorApplicationDocumentUrl = (id: number,
+    documentId: number,) => {
+
+
+
+
+  return `/api/admin/vendor-applications/${id}/documents/${documentId}/download`
+}
+
+export const downloadVendorApplicationDocument = async (id: number,
+    documentId: number, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadVendorApplicationDocumentUrl(id,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadVendorApplicationDocumentQueryKey = (id: number,
+    documentId: number,) => {
+    return [
+    `/api/admin/vendor-applications/${id}/documents/${documentId}/download`
+    ] as const;
+    }
+
+
+export const getDownloadVendorApplicationDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError = ErrorType<unknown>>(id: number,
+    documentId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadVendorApplicationDocumentQueryKey(id,documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadVendorApplicationDocument>>> = ({ signal }) => downloadVendorApplicationDocument(id,documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadVendorApplicationDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadVendorApplicationDocument>>>
+export type DownloadVendorApplicationDocumentQueryError = ErrorType<unknown>
+
+
+export function useDownloadVendorApplicationDocument<TData = Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError = ErrorType<unknown>>(
+ id: number,
+    documentId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadVendorApplicationDocument>>,
+          TError,
+          Awaited<ReturnType<typeof downloadVendorApplicationDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadVendorApplicationDocument<TData = Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError = ErrorType<unknown>>(
+ id: number,
+    documentId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadVendorApplicationDocument>>,
+          TError,
+          Awaited<ReturnType<typeof downloadVendorApplicationDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadVendorApplicationDocument<TData = Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError = ErrorType<unknown>>(
+ id: number,
+    documentId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadVendorApplicationDocument<TData = Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError = ErrorType<unknown>>(
+ id: number,
+    documentId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadVendorApplicationDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadVendorApplicationDocumentQueryOptions(id,documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadVendorApplicationDocumentUrl = (requirementId: number,) => {
+
+
+
+
+  return `/api/vendor/application/documents/${requirementId}`
+}
+
+export const uploadVendorApplicationDocument = async (requirementId: number,
+    uploadVendorApplicationDocumentBody: Blob, options?: Parameters<typeof customFetch>[1]): Promise<VendorApplicationDocument> => {
+
+  return customFetch<VendorApplicationDocument>(getUploadVendorApplicationDocumentUrl(requirementId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/pdf' }, options?.headers),
+    body: uploadVendorApplicationDocumentBody
+  }
+);}
+
+
+
+
+
+export const getUploadVendorApplicationDocumentMutationKey = () => ['uploadVendorApplicationDocument'] as const;
+
+export const getUploadVendorApplicationDocumentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadVendorApplicationDocument>>, TError,UploadVendorApplicationDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadVendorApplicationDocument>>, TError,UploadVendorApplicationDocumentMutationVariables, TContext> => {
+
+const mutationKey = getUploadVendorApplicationDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadVendorApplicationDocument>>, UploadVendorApplicationDocumentMutationVariables> = (props) => {
+          const {requirementId,data} = props ?? {};
+
+          return  uploadVendorApplicationDocument(requirementId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadVendorApplicationDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof uploadVendorApplicationDocument>>>
+    export type UploadVendorApplicationDocumentMutationBody = BodyType<Blob>
+    export type UploadVendorApplicationDocumentMutationError = ErrorType<unknown>
+    export type UploadVendorApplicationDocumentMutationVariables = {requirementId: number;data: BodyType<Blob>}
+
+    export const useUploadVendorApplicationDocument = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadVendorApplicationDocument>>, TError,UploadVendorApplicationDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadVendorApplicationDocument>>,
+        TError,
+        UploadVendorApplicationDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadVendorApplicationDocumentMutationOptions(options), queryClient);
+    }
+
+export const getDownloadOwnVendorApplicationDocumentUrl = (documentId: number,) => {
+
+
+
+
+  return `/api/vendor/application/documents/${documentId}/download`
+}
+
+export const downloadOwnVendorApplicationDocument = async (documentId: number, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadOwnVendorApplicationDocumentUrl(documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadOwnVendorApplicationDocumentQueryKey = (documentId: number,) => {
+    return [
+    `/api/vendor/application/documents/${documentId}/download`
+    ] as const;
+    }
+
+
+export const getDownloadOwnVendorApplicationDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError = ErrorType<void>>(documentId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadOwnVendorApplicationDocumentQueryKey(documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>> = ({ signal }) => downloadOwnVendorApplicationDocument(documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadOwnVendorApplicationDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>>
+export type DownloadOwnVendorApplicationDocumentQueryError = ErrorType<void>
+
+
+export function useDownloadOwnVendorApplicationDocument<TData = Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError = ErrorType<void>>(
+ documentId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>,
+          TError,
+          Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadOwnVendorApplicationDocument<TData = Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError = ErrorType<void>>(
+ documentId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>,
+          TError,
+          Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadOwnVendorApplicationDocument<TData = Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError = ErrorType<void>>(
+ documentId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadOwnVendorApplicationDocument<TData = Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError = ErrorType<void>>(
+ documentId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadOwnVendorApplicationDocument>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadOwnVendorApplicationDocumentQueryOptions(documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetVendorLogoUrl = () => {
+
+
+
+
+  return `/api/vendor/logo`
+}
+
+export const getVendorLogo = async ( options?: Parameters<typeof customFetch>[1]): Promise<GetVendorLogo200> => {
+
+  return customFetch<GetVendorLogo200>(getGetVendorLogoUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorLogoQueryKey = () => {
+    return [
+    `/api/vendor/logo`
+    ] as const;
+    }
+
+
+export const getGetVendorLogoQueryOptions = <TData = Awaited<ReturnType<typeof getVendorLogo>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorLogo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorLogoQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorLogo>>> = ({ signal }) => getVendorLogo({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorLogo>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorLogoQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorLogo>>>
+export type GetVendorLogoQueryError = ErrorType<unknown>
+
+
+export function useGetVendorLogo<TData = Awaited<ReturnType<typeof getVendorLogo>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorLogo>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorLogo>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorLogo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorLogo<TData = Awaited<ReturnType<typeof getVendorLogo>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorLogo>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorLogo>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorLogo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorLogo<TData = Awaited<ReturnType<typeof getVendorLogo>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorLogo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorLogo<TData = Awaited<ReturnType<typeof getVendorLogo>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorLogo>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorLogoQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUploadVendorLogoUrl = () => {
+
+
+
+
+  return `/api/vendor/logo`
+}
+
+export const uploadVendorLogo = async (uploadVendorLogoBody: Blob, options?: Parameters<typeof customFetch>[1]): Promise<UploadVendorLogo200> => {
+
+  return customFetch<UploadVendorLogo200>(getUploadVendorLogoUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'image/jpeg' }, options?.headers),
+    body: uploadVendorLogoBody
+  }
+);}
+
+
+
+
+
+export const getUploadVendorLogoMutationKey = () => ['uploadVendorLogo'] as const;
+
+export const getUploadVendorLogoMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadVendorLogo>>, TError,UploadVendorLogoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadVendorLogo>>, TError,UploadVendorLogoMutationVariables, TContext> => {
+
+const mutationKey = getUploadVendorLogoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadVendorLogo>>, UploadVendorLogoMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadVendorLogo(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadVendorLogoMutationResult = NonNullable<Awaited<ReturnType<typeof uploadVendorLogo>>>
+    export type UploadVendorLogoMutationBody = BodyType<Blob>
+    export type UploadVendorLogoMutationError = ErrorType<unknown>
+    export type UploadVendorLogoMutationVariables = {data: BodyType<Blob>}
+
+    export const useUploadVendorLogo = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadVendorLogo>>, TError,UploadVendorLogoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof uploadVendorLogo>>,
+        TError,
+        UploadVendorLogoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadVendorLogoMutationOptions(options), queryClient);
+    }
+
+export const getGetVendorApplicationUrl = () => {
+
+
+
+
+  return `/api/vendor/application`
+}
+
+export const getVendorApplication = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorApplicationState> => {
+
+  return customFetch<VendorApplicationState>(getGetVendorApplicationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorApplicationQueryKey = () => {
+    return [
+    `/api/vendor/application`
+    ] as const;
+    }
+
+
+export const getGetVendorApplicationQueryOptions = <TData = Awaited<ReturnType<typeof getVendorApplication>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorApplicationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorApplication>>> = ({ signal }) => getVendorApplication({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorApplication>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorApplicationQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorApplication>>>
+export type GetVendorApplicationQueryError = ErrorType<unknown>
+
+
+export function useGetVendorApplication<TData = Awaited<ReturnType<typeof getVendorApplication>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorApplication>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorApplication>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorApplication>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorApplication<TData = Awaited<ReturnType<typeof getVendorApplication>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorApplication>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorApplication>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorApplication>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorApplication<TData = Awaited<ReturnType<typeof getVendorApplication>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorApplication<TData = Awaited<ReturnType<typeof getVendorApplication>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorApplication>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorApplicationQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveVendorApplicationDraftUrl = () => {
+
+
+
+
+  return `/api/vendor/application`
+}
+
+export const saveVendorApplicationDraft = async (vendorApplicationInput: VendorApplicationInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorApplicationDraft> => {
+
+  return customFetch<VendorApplicationDraft>(getSaveVendorApplicationDraftUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorApplicationInput)
+  }
+);}
+
+
+
+
+
+export const getSaveVendorApplicationDraftMutationKey = () => ['saveVendorApplicationDraft'] as const;
+
+export const getSaveVendorApplicationDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveVendorApplicationDraft>>, TError,SaveVendorApplicationDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveVendorApplicationDraft>>, TError,SaveVendorApplicationDraftMutationVariables, TContext> => {
+
+const mutationKey = getSaveVendorApplicationDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveVendorApplicationDraft>>, SaveVendorApplicationDraftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveVendorApplicationDraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveVendorApplicationDraftMutationResult = NonNullable<Awaited<ReturnType<typeof saveVendorApplicationDraft>>>
+    export type SaveVendorApplicationDraftMutationBody = BodyType<VendorApplicationInput>
+    export type SaveVendorApplicationDraftMutationError = ErrorType<unknown>
+    export type SaveVendorApplicationDraftMutationVariables = {data: BodyType<VendorApplicationInput>}
+
+    export const useSaveVendorApplicationDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveVendorApplicationDraft>>, TError,SaveVendorApplicationDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveVendorApplicationDraft>>,
+        TError,
+        SaveVendorApplicationDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveVendorApplicationDraftMutationOptions(options), queryClient);
+    }
+
+export const getSubmitVendorApplicationUrl = () => {
+
+
+
+
+  return `/api/vendor/application`
+}
+
+export const submitVendorApplication = async (vendorApplicationInput: VendorApplicationInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorApplication> => {
+
+  return customFetch<VendorApplication>(getSubmitVendorApplicationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorApplicationInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitVendorApplicationMutationKey = () => ['submitVendorApplication'] as const;
+
+export const getSubmitVendorApplicationMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitVendorApplication>>, TError,SubmitVendorApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitVendorApplication>>, TError,SubmitVendorApplicationMutationVariables, TContext> => {
+
+const mutationKey = getSubmitVendorApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitVendorApplication>>, SubmitVendorApplicationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  submitVendorApplication(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitVendorApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof submitVendorApplication>>>
+    export type SubmitVendorApplicationMutationBody = BodyType<VendorApplicationInput>
+    export type SubmitVendorApplicationMutationError = ErrorType<ApiErrorBody>
+    export type SubmitVendorApplicationMutationVariables = {data: BodyType<VendorApplicationInput>}
+
+    export const useSubmitVendorApplication = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitVendorApplication>>, TError,SubmitVendorApplicationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof submitVendorApplication>>,
+        TError,
+        SubmitVendorApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitVendorApplicationMutationOptions(options), queryClient);
+    }
+
+export const getPatchVendorApplicationDraftUrl = () => {
+
+
+
+
+  return `/api/vendor/application/draft`
+}
+
+export const patchVendorApplicationDraft = async (vendorApplicationDraftPatch: VendorApplicationDraftPatch, options?: Parameters<typeof customFetch>[1]): Promise<VendorApplicationDraft> => {
+
+  return customFetch<VendorApplicationDraft>(getPatchVendorApplicationDraftUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorApplicationDraftPatch)
+  }
+);}
+
+
+
+
+
+export const getPatchVendorApplicationDraftMutationKey = () => ['patchVendorApplicationDraft'] as const;
+
+export const getPatchVendorApplicationDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchVendorApplicationDraft>>, TError,PatchVendorApplicationDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchVendorApplicationDraft>>, TError,PatchVendorApplicationDraftMutationVariables, TContext> => {
+
+const mutationKey = getPatchVendorApplicationDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchVendorApplicationDraft>>, PatchVendorApplicationDraftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  patchVendorApplicationDraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchVendorApplicationDraftMutationResult = NonNullable<Awaited<ReturnType<typeof patchVendorApplicationDraft>>>
+    export type PatchVendorApplicationDraftMutationBody = BodyType<VendorApplicationDraftPatch>
+    export type PatchVendorApplicationDraftMutationError = ErrorType<unknown>
+    export type PatchVendorApplicationDraftMutationVariables = {data: BodyType<VendorApplicationDraftPatch>}
+
+    export const usePatchVendorApplicationDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchVendorApplicationDraft>>, TError,PatchVendorApplicationDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchVendorApplicationDraft>>,
+        TError,
+        PatchVendorApplicationDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPatchVendorApplicationDraftMutationOptions(options), queryClient);
+    }
+
+export const getGetVendorOnboardingUrl = () => {
+
+
+
+
+  return `/api/vendor/onboarding`
+}
+
+export const getVendorOnboarding = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorOnboardingState> => {
+
+  return customFetch<VendorOnboardingState>(getGetVendorOnboardingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorOnboardingQueryKey = () => {
+    return [
+    `/api/vendor/onboarding`
+    ] as const;
+    }
+
+
+export const getGetVendorOnboardingQueryOptions = <TData = Awaited<ReturnType<typeof getVendorOnboarding>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorOnboarding>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorOnboardingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorOnboarding>>> = ({ signal }) => getVendorOnboarding({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorOnboarding>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorOnboardingQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorOnboarding>>>
+export type GetVendorOnboardingQueryError = ErrorType<unknown>
+
+
+export function useGetVendorOnboarding<TData = Awaited<ReturnType<typeof getVendorOnboarding>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorOnboarding>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorOnboarding>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorOnboarding>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorOnboarding<TData = Awaited<ReturnType<typeof getVendorOnboarding>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorOnboarding>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorOnboarding>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorOnboarding>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorOnboarding<TData = Awaited<ReturnType<typeof getVendorOnboarding>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorOnboarding>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorOnboarding<TData = Awaited<ReturnType<typeof getVendorOnboarding>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorOnboarding>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorOnboardingQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getMarkVendorOnboardingReadyUrl = () => {
+
+
+
+
+  return `/api/vendor/onboarding/ready`
+}
+
+export const markVendorOnboardingReady = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorOnboardingState> => {
+
+  return customFetch<VendorOnboardingState>(getMarkVendorOnboardingReadyUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMarkVendorOnboardingReadyMutationKey = () => ['markVendorOnboardingReady'] as const;
+
+export const getMarkVendorOnboardingReadyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markVendorOnboardingReady>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markVendorOnboardingReady>>, TError,void, TContext> => {
+
+const mutationKey = getMarkVendorOnboardingReadyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markVendorOnboardingReady>>, void> = () => {
+
+
+          return  markVendorOnboardingReady(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkVendorOnboardingReadyMutationResult = NonNullable<Awaited<ReturnType<typeof markVendorOnboardingReady>>>
+
+    export type MarkVendorOnboardingReadyMutationError = ErrorType<unknown>
+
+
+    export const useMarkVendorOnboardingReady = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markVendorOnboardingReady>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markVendorOnboardingReady>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getMarkVendorOnboardingReadyMutationOptions(options), queryClient);
+    }
+
+export const getActivateVendorStoreUrl = () => {
+
+
+
+
+  return `/api/vendor/onboarding/activate`
+}
+
+export const activateVendorStore = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorOnboardingState> => {
+
+  return customFetch<VendorOnboardingState>(getActivateVendorStoreUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getActivateVendorStoreMutationKey = () => ['activateVendorStore'] as const;
+
+export const getActivateVendorStoreMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateVendorStore>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof activateVendorStore>>, TError,void, TContext> => {
+
+const mutationKey = getActivateVendorStoreMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof activateVendorStore>>, void> = () => {
+
+
+          return  activateVendorStore(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActivateVendorStoreMutationResult = NonNullable<Awaited<ReturnType<typeof activateVendorStore>>>
+
+    export type ActivateVendorStoreMutationError = ErrorType<unknown>
+
+
+    export const useActivateVendorStore = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateVendorStore>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof activateVendorStore>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getActivateVendorStoreMutationOptions(options), queryClient);
+    }
+
+export const getRequestVendorPayoutVerificationUrl = () => {
+
+
+
+
+  return `/api/vendor/payout/verification`
+}
+
+export const requestVendorPayoutVerification = async (vendorPayoutVerificationInput: VendorPayoutVerificationInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorPayoutAccount> => {
+
+  return customFetch<VendorPayoutAccount>(getRequestVendorPayoutVerificationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorPayoutVerificationInput)
+  }
+);}
+
+
+
+
+
+export const getRequestVendorPayoutVerificationMutationKey = () => ['requestVendorPayoutVerification'] as const;
+
+export const getRequestVendorPayoutVerificationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestVendorPayoutVerification>>, TError,RequestVendorPayoutVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestVendorPayoutVerification>>, TError,RequestVendorPayoutVerificationMutationVariables, TContext> => {
+
+const mutationKey = getRequestVendorPayoutVerificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestVendorPayoutVerification>>, RequestVendorPayoutVerificationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestVendorPayoutVerification(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestVendorPayoutVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof requestVendorPayoutVerification>>>
+    export type RequestVendorPayoutVerificationMutationBody = BodyType<VendorPayoutVerificationInput>
+    export type RequestVendorPayoutVerificationMutationError = ErrorType<unknown>
+    export type RequestVendorPayoutVerificationMutationVariables = {data: BodyType<VendorPayoutVerificationInput>}
+
+    export const useRequestVendorPayoutVerification = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestVendorPayoutVerification>>, TError,RequestVendorPayoutVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestVendorPayoutVerification>>,
+        TError,
+        RequestVendorPayoutVerificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestVendorPayoutVerificationMutationOptions(options), queryClient);
+    }
+
+export const getListAdminVendorOnboardingUrl = () => {
+
+
+
+
+  return `/api/admin/vendor-onboarding`
+}
+
+export const listAdminVendorOnboarding = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminVendorOnboarding[]> => {
+
+  return customFetch<AdminVendorOnboarding[]>(getListAdminVendorOnboardingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminVendorOnboardingQueryKey = () => {
+    return [
+    `/api/admin/vendor-onboarding`
+    ] as const;
+    }
+
+
+export const getListAdminVendorOnboardingQueryOptions = <TData = Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminVendorOnboardingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminVendorOnboarding>>> = ({ signal }) => listAdminVendorOnboarding({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAdminVendorOnboardingQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminVendorOnboarding>>>
+export type ListAdminVendorOnboardingQueryError = ErrorType<unknown>
+
+
+export function useListAdminVendorOnboarding<TData = Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminVendorOnboarding>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminVendorOnboarding>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminVendorOnboarding<TData = Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminVendorOnboarding>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminVendorOnboarding>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminVendorOnboarding<TData = Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminVendorOnboarding<TData = Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorOnboarding>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAdminVendorOnboardingQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReviewVendorPayoutUrl = (storeId: number,) => {
+
+
+
+
+  return `/api/admin/vendor-onboarding/${storeId}/payout`
+}
+
+export const reviewVendorPayout = async (storeId: number,
+    vendorPayoutDecision: VendorPayoutDecision, options?: Parameters<typeof customFetch>[1]): Promise<VendorPayoutAccount> => {
+
+  return customFetch<VendorPayoutAccount>(getReviewVendorPayoutUrl(storeId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorPayoutDecision)
+  }
+);}
+
+
+
+
+
+export const getReviewVendorPayoutMutationKey = () => ['reviewVendorPayout'] as const;
+
+export const getReviewVendorPayoutMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewVendorPayout>>, TError,ReviewVendorPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewVendorPayout>>, TError,ReviewVendorPayoutMutationVariables, TContext> => {
+
+const mutationKey = getReviewVendorPayoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewVendorPayout>>, ReviewVendorPayoutMutationVariables> = (props) => {
+          const {storeId,data} = props ?? {};
+
+          return  reviewVendorPayout(storeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewVendorPayoutMutationResult = NonNullable<Awaited<ReturnType<typeof reviewVendorPayout>>>
+    export type ReviewVendorPayoutMutationBody = BodyType<VendorPayoutDecision>
+    export type ReviewVendorPayoutMutationError = ErrorType<unknown>
+    export type ReviewVendorPayoutMutationVariables = {storeId: number;data: BodyType<VendorPayoutDecision>}
+
+    export const useReviewVendorPayout = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewVendorPayout>>, TError,ReviewVendorPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewVendorPayout>>,
+        TError,
+        ReviewVendorPayoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewVendorPayoutMutationOptions(options), queryClient);
+    }
+
+export const getGetVendorStoreUrl = () => {
+
+
+
+
+  return `/api/vendor/store`
+}
+
+export const getVendorStore = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorStore> => {
+
+  return customFetch<VendorStore>(getGetVendorStoreUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorStoreQueryKey = () => {
+    return [
+    `/api/vendor/store`
+    ] as const;
+    }
+
+
+export const getGetVendorStoreQueryOptions = <TData = Awaited<ReturnType<typeof getVendorStore>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStore>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorStoreQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorStore>>> = ({ signal }) => getVendorStore({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorStore>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorStoreQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorStore>>>
+export type GetVendorStoreQueryError = ErrorType<unknown>
+
+
+export function useGetVendorStore<TData = Awaited<ReturnType<typeof getVendorStore>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStore>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorStore>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorStore>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorStore<TData = Awaited<ReturnType<typeof getVendorStore>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStore>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorStore>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorStore>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorStore<TData = Awaited<ReturnType<typeof getVendorStore>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStore>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorStore<TData = Awaited<ReturnType<typeof getVendorStore>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStore>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorStoreQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateVendorStoreUrl = () => {
+
+
+
+
+  return `/api/vendor/store`
+}
+
+export const updateVendorStore = async (vendorStoreInput: VendorStoreInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorStore> => {
+
+  return customFetch<VendorStore>(getUpdateVendorStoreUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorStoreInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateVendorStoreMutationKey = () => ['updateVendorStore'] as const;
+
+export const getUpdateVendorStoreMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorStore>>, TError,UpdateVendorStoreMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVendorStore>>, TError,UpdateVendorStoreMutationVariables, TContext> => {
+
+const mutationKey = getUpdateVendorStoreMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVendorStore>>, UpdateVendorStoreMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateVendorStore(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVendorStoreMutationResult = NonNullable<Awaited<ReturnType<typeof updateVendorStore>>>
+    export type UpdateVendorStoreMutationBody = BodyType<VendorStoreInput>
+    export type UpdateVendorStoreMutationError = ErrorType<unknown>
+    export type UpdateVendorStoreMutationVariables = {data: BodyType<VendorStoreInput>}
+
+    export const useUpdateVendorStore = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorStore>>, TError,UpdateVendorStoreMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateVendorStore>>,
+        TError,
+        UpdateVendorStoreMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateVendorStoreMutationOptions(options), queryClient);
+    }
 
 export const getGetVendorMenuUrl = () => {
 

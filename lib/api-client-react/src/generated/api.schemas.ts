@@ -117,7 +117,7 @@ export const Role = {
 } as const;
 
 export interface User {
-  id: number;
+  id: string;
   email: string;
   /** @nullable */
   name: string | null;
@@ -146,6 +146,514 @@ export interface AuditEntry {
   detail: string;
   createdAt: string;
 }
+
+export type VendorStoreInputOpeningDaysItem = typeof VendorStoreInputOpeningDaysItem[keyof typeof VendorStoreInputOpeningDaysItem];
+
+
+export const VendorStoreInputOpeningDaysItem = {
+  Monday: 'Monday',
+  Tuesday: 'Tuesday',
+  Wednesday: 'Wednesday',
+  Thursday: 'Thursday',
+  Friday: 'Friday',
+  Saturday: 'Saturday',
+  Sunday: 'Sunday',
+} as const;
+
+export interface VendorStoreInput {
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  name: string;
+  /**
+     * @minLength 20
+     * @maxLength 1000
+     */
+  description: string;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  businessType: string;
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  area: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  opensAt: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  closesAt: string;
+  /**
+     * @minimum 1
+     * @maximum 600
+     */
+  prepMinutes: number;
+  offersDelivery: boolean;
+  offersCollection: boolean;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  deliveryFeeCents: number;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  ownerName?: string | null;
+  /** @nullable */
+  contactEmail?: string | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  whatsappNumber?: string | null;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  physicalAddress?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  serviceArea?: string | null;
+  /**
+     * @maxItems 7
+     * @nullable
+     */
+  openingDays?: VendorStoreInputOpeningDaysItem[] | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     * @nullable
+     */
+  deliveryRadiusKm?: number | null;
+}
+
+export type VendorSetupStatus = typeof VendorSetupStatus[keyof typeof VendorSetupStatus];
+
+
+export const VendorSetupStatus = {
+  not_started: 'not_started',
+  in_progress: 'in_progress',
+  ready_for_activation: 'ready_for_activation',
+  active: 'active',
+} as const;
+
+export type VendorStore = VendorStoreInput & ({
+  id: number;
+  slug: string;
+  /** @nullable */
+  logoUrl: string | null;
+  /** @nullable */
+  coverUrl: string | null;
+  setupStatus: VendorSetupStatus;
+  /** @nullable */
+  activatedAt: string | null;
+  status: string;
+});
+
+export type VendorApplicationStatus = typeof VendorApplicationStatus[keyof typeof VendorApplicationStatus];
+
+
+export const VendorApplicationStatus = {
+  draft: 'draft',
+  submitted: 'submitted',
+  under_review: 'under_review',
+  info_required: 'info_required',
+  approved: 'approved',
+  rejected: 'rejected',
+  suspended: 'suspended',
+} as const;
+
+export type VendorApplicationInputOpeningDaysItem = typeof VendorApplicationInputOpeningDaysItem[keyof typeof VendorApplicationInputOpeningDaysItem];
+
+
+export const VendorApplicationInputOpeningDaysItem = {
+  Monday: 'Monday',
+  Tuesday: 'Tuesday',
+  Wednesday: 'Wednesday',
+  Thursday: 'Thursday',
+  Friday: 'Friday',
+  Saturday: 'Saturday',
+  Sunday: 'Sunday',
+} as const;
+
+export interface VendorApplicationInput {
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  storeName: string;
+  /**
+     * @minLength 20
+     * @maxLength 1000
+     */
+  description: string;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  businessType: string;
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  area: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  opensAt: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  closesAt: string;
+  /**
+     * @minimum 1
+     * @maximum 600
+     */
+  prepMinutes: number;
+  offersDelivery: boolean;
+  offersCollection: boolean;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  deliveryFeeCents: number;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  ownerName?: string | null;
+  /** @nullable */
+  contactEmail?: string | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  whatsappNumber?: string | null;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  physicalAddress?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  serviceArea?: string | null;
+  /**
+     * @maxItems 7
+     * @nullable
+     */
+  openingDays?: VendorApplicationInputOpeningDaysItem[] | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     * @nullable
+     */
+  deliveryRadiusKm?: number | null;
+  /** @nullable */
+  termsAccepted?: boolean | null;
+}
+
+export type VendorApplicationDraftPatchOpeningDaysItem = typeof VendorApplicationDraftPatchOpeningDaysItem[keyof typeof VendorApplicationDraftPatchOpeningDaysItem];
+
+
+export const VendorApplicationDraftPatchOpeningDaysItem = {
+  Monday: 'Monday',
+  Tuesday: 'Tuesday',
+  Wednesday: 'Wednesday',
+  Thursday: 'Thursday',
+  Friday: 'Friday',
+  Saturday: 'Saturday',
+  Sunday: 'Sunday',
+} as const;
+
+export interface VendorApplicationDraftPatch {
+  /** @maxLength 100 */
+  storeName?: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /** @maxLength 80 */
+  businessType?: string;
+  /** @maxLength 100 */
+  area?: string;
+  /** @maxLength 5 */
+  opensAt?: string;
+  /** @maxLength 5 */
+  closesAt?: string;
+  /**
+     * @minimum 1
+     * @maximum 600
+     */
+  prepMinutes?: number;
+  offersDelivery?: boolean;
+  offersCollection?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  deliveryFeeCents?: number;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  ownerName?: string | null;
+  /**
+     * @maxLength 320
+     * @nullable
+     */
+  contactEmail?: string | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  whatsappNumber?: string | null;
+  /**
+     * @maxLength 300
+     * @nullable
+     */
+  physicalAddress?: string | null;
+  /**
+     * @maxLength 200
+     * @nullable
+     */
+  serviceArea?: string | null;
+  /**
+     * @maxItems 7
+     * @nullable
+     */
+  openingDays?: VendorApplicationDraftPatchOpeningDaysItem[] | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     * @nullable
+     */
+  deliveryRadiusKm?: number | null;
+  /** @nullable */
+  termsAccepted?: boolean | null;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  step?: number;
+}
+
+export type VendorApplicationDraft = VendorApplicationDraftPatch & ({
+  id: number;
+  status: VendorApplicationStatus;
+  /** @nullable */
+  reviewMessage: string | null;
+  /** @nullable */
+  termsAcceptedAt?: string | null;
+  submittedAt: string;
+  updatedAt: string;
+});
+
+export type VendorApplication = VendorApplicationInput & ({
+  id: number;
+  status: VendorApplicationStatus;
+  /** @nullable */
+  reviewMessage: string | null;
+  /** @nullable */
+  termsAcceptedAt?: string | null;
+  submittedAt: string;
+  updatedAt: string;
+});
+
+export type VendorDocumentRequirementInputAcceptedMimeTypesItem = typeof VendorDocumentRequirementInputAcceptedMimeTypesItem[keyof typeof VendorDocumentRequirementInputAcceptedMimeTypesItem];
+
+
+export const VendorDocumentRequirementInputAcceptedMimeTypesItem = {
+  'application/pdf': 'application/pdf',
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface VendorDocumentRequirementInput {
+  /** @pattern ^[a-z0-9][a-z0-9_-]{1,59}$ */
+  key: string;
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  label: string;
+  /** @maxLength 500 */
+  description: string;
+  isRequired: boolean;
+  isActive: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 4
+     */
+  acceptedMimeTypes: VendorDocumentRequirementInputAcceptedMimeTypesItem[];
+  /**
+     * @minimum 1
+     * @maximum 10485760
+     */
+  maxBytes: number;
+  /**
+     * @minimum 1
+     * @maximum 3650
+     */
+  retentionDays: number;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  sortOrder: number;
+}
+
+export type VendorDocumentRequirement = VendorDocumentRequirementInput & {
+  id: number;
+};
+
+export type VendorDocumentStatus = typeof VendorDocumentStatus[keyof typeof VendorDocumentStatus];
+
+
+export const VendorDocumentStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+export interface VendorApplicationDocument {
+  id: number;
+  requirementId: number;
+  requirementLabel: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  status: VendorDocumentStatus;
+  /** @nullable */
+  reviewMessage: string | null;
+  uploadedAt: string;
+  expiresAt: string;
+}
+
+export interface VendorApplicationState {
+  application: VendorApplication | VendorApplicationDraft | null;
+  requirements: VendorDocumentRequirement[];
+  documents: VendorApplicationDocument[];
+}
+
+export type VendorPayoutStatus = typeof VendorPayoutStatus[keyof typeof VendorPayoutStatus];
+
+
+export const VendorPayoutStatus = {
+  not_started: 'not_started',
+  pending_verification: 'pending_verification',
+  verified: 'verified',
+  action_required: 'action_required',
+} as const;
+
+export interface VendorOnboardingChecklist {
+  profileComplete: boolean;
+  menuComplete: boolean;
+  payoutVerified: boolean;
+  termsAccepted: boolean;
+  missing: string[];
+}
+
+export interface VendorPayoutAccount {
+  id: number;
+  storeId: number;
+  provider: string;
+  providerReference: string;
+  status: VendorPayoutStatus;
+  accountHolderName: string;
+  /** @nullable */
+  accountHolderVerifiedAt: string | null;
+  /** @nullable */
+  reviewMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VendorOnboardingState {
+  storeId: number;
+  storeName: string;
+  storeSlug: string;
+  setupStatus: VendorSetupStatus;
+  /** @nullable */
+  activatedAt: string | null;
+  checklist: VendorOnboardingChecklist;
+  payout: VendorPayoutAccount | null;
+}
+
+export interface VendorPayoutVerificationInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  accountHolderName: string;
+}
+
+export type VendorPayoutDecisionStatus = typeof VendorPayoutDecisionStatus[keyof typeof VendorPayoutDecisionStatus];
+
+
+export const VendorPayoutDecisionStatus = {
+  verified: 'verified',
+  action_required: 'action_required',
+} as const;
+
+export interface VendorPayoutDecision {
+  status: VendorPayoutDecisionStatus;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  reviewMessage: string | null;
+}
+
+export interface AdminVendorOnboarding {
+  /** @nullable */
+  applicationId: number | null;
+  /** @nullable */
+  storeId: number | null;
+  storeName: string;
+  /** @nullable */
+  applicantName: string | null;
+  applicantEmail: string;
+  applicationStatus: VendorApplicationStatus | null;
+  setupStatus: VendorSetupStatus | null;
+  payoutStatus: VendorPayoutStatus;
+  missingDocuments: string[];
+  checklist: VendorOnboardingChecklist | null;
+}
+
+export type VendorDocumentDecisionStatus = typeof VendorDocumentDecisionStatus[keyof typeof VendorDocumentDecisionStatus];
+
+
+export const VendorDocumentDecisionStatus = {
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+export interface VendorDocumentDecision {
+  status: VendorDocumentDecisionStatus;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  reviewMessage: string | null;
+}
+
+export interface VendorApplicationDecision {
+  status: VendorApplicationStatus;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  reviewMessage: string | null;
+}
+
+export type VendorApplicationReview = VendorApplication & ({
+  userId: string;
+  /** @nullable */
+  applicantName: string | null;
+  applicantEmail: string;
+});
 
 export interface CategoryInput {
   /**
@@ -325,5 +833,14 @@ export type ListProductsParams = {
   dietary?: string;
   /** @minimum 0 */
   maxPriceCents?: number;
+};
+
+export type GetVendorLogo200 = {
+  /** @nullable */
+  url?: string | null;
+};
+
+export type UploadVendorLogo200 = {
+  url?: string;
 };
 

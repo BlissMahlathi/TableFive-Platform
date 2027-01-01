@@ -28,6 +28,7 @@ if (!basePath) {
 }
 
 export default defineConfig({
+  envDir: path.resolve(import.meta.dirname, '..', '..'),
   base: basePath,
   plugins: [
     react(),
@@ -69,6 +70,9 @@ export default defineConfig({
     strictPort: true,
     host: '0.0.0.0',
     allowedHosts: true,
+    proxy: {
+      '/api': `http://127.0.0.1:${Number(process.env.TABLEFIVE_API_PORT ?? 5000)}`,
+    },
     fs: {
       strict: true,
     },

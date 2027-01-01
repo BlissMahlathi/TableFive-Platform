@@ -8,12 +8,16 @@ import {
   getGetMeQueryKey,
   getListAuditLogQueryKey,
   getListUsersQueryKey,
+  getListVendorApplicationsQueryKey,
   useGetAdminOverview,
+  useListVendorApplications,
   useListAuditLog,
   useListUsers,
+  useReviewVendorApplication,
   useUpdateUserRole,
   type AdminOverview,
   type User,
+  type VendorApplicationReview,
 } from "@workspace/api-client-react";
 import {
   AlertDialog,
@@ -24,8 +28,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { AdminCategoriesPanel, AdminProductsPanel, AdminStoresPanel } from "@/components/admin/operations";
+import { AdminOrdersPanel } from "@/components/admin/orders";
+import { AdminOnboardingPanel } from "@/components/admin/onboarding";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
-import { errorMessage, formatDate, sentence } from "@/lib/format";
+import { errorMessage, formatDate, formatRand, sentence } from "@/lib/format";
 import { useSession, useTitle } from "@/hooks/use-session";
 import { useToast } from "@/hooks/use-toast";
 import { ROLE_LABEL } from "@/pages/account";
@@ -57,7 +64,7 @@ function Overview() {
   );
 }
 
-function Users({ myId }: { myId: number }) {
+function Users({ myId }: { myId: User["id"] }) {
   const { data, isLoading, isError, refetch } = useListUsers();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -212,6 +219,122 @@ function Audit() {
   );
 }
 
+function VendorApplications() {
+  const { data, isLoading, isError, refetch } = useListVendorApplications();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const review = useReviewVendorApplication();
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const [approval, setApproval] = useState<VendorApplicationReview | null>(null);
+
+  const decide = (application: VendorApplicationReview, status: VendorApplicationReview["status"]) => {
+    const message = notes[application.id] ?? application.reviewMessage ?? "";
+    if ((status === "info_required" || status === "rejected") && !message.trim()) {
+      toast({ title: "Add a note first", description: "Explain what the applicant needs to know." });
+      return;
+    }
+    review.mutate(
+      { id: application.id, data: { status, reviewMessage: message.trim() || null } },
+      {
+        onSuccess: () => {
+          for (const queryKey of [getListVendorApplicationsQueryKey(), getGetAdminOverviewQueryKey(), getListAuditLogQueryKey(), getListUsersQueryKey()])
+            void queryClient.invalidateQueries({ queryKey });
+          toast({ title: "Application updated", description: `${application.storeName}: ${status.replaceAll("_", " ")}.` });
+        },
+      },
+    );
+  };
+
+  return (
+    <section className="mt-10" aria-labelledby="vendor-applications-title">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 id="vendor-applications-title" className="text-2xl font-bold">Vendor applications</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Review business details before enabling a vendor store.</p>
+        </div>
+        {data ? <p className="text-sm text-muted-foreground">{data.filter((a) => a.status === "submitted" || a.status === "under_review").length} awaiting a decision</p> : null}
+      </div>
+      {isError ? (
+        <ErrorState title="Vendor applications did not load" onRetry={() => void refetch()} />
+      ) : isLoading ? (
+        <div className="space-y-2" role="status" aria-label="Loading vendor applications"><Bone className="h-40" /><Bone className="h-40" /></div>
+      ) : !data?.length ? (
+        <EmptyState title="No applications yet" body="New vendor applications will appear here." />
+      ) : (
+        <ul className="space-y-4">
+          {data.map((application) => {
+            const isOpen = application.status === "submitted" || application.status === "under_review";
+            const note = notes[application.id] ?? application.reviewMessage ?? "";
+            return (
+              <li key={application.id} className="rounded-2xl border border-border bg-card p-4 md:p-5" data-testid={`row-vendor-application-${application.id}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="break-words text-xl font-bold">{application.storeName}</h3>
+                    <p className="break-all text-sm text-muted-foreground">{application.applicantName ? `${application.applicantName} · ` : ""}{application.applicantEmail}</p>
+                  </div>
+                  <span className="rounded-full bg-secondary px-3 py-1 text-sm font-semibold">{application.status.replaceAll("_", " ")}</span>
+                </div>
+                <p className="mt-3 whitespace-pre-wrap">{application.description}</p>
+                <dl className="mt-3 grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                  <div><dt className="text-muted-foreground">Business type</dt><dd className="font-medium">{application.businessType}</dd></div>
+                  <div><dt className="text-muted-foreground">Area</dt><dd className="font-medium">{application.area}</dd></div>
+                  <div><dt className="text-muted-foreground">Hours</dt><dd className="font-medium">{application.opensAt}–{application.closesAt}</dd></div>
+                  <div><dt className="text-muted-foreground">Fulfilment</dt><dd className="font-medium">{[application.offersCollection ? "Collection" : "", application.offersDelivery ? `Delivery (${formatRand(application.deliveryFeeCents)})` : ""].filter(Boolean).join(" · ") || "Not set"}</dd></div>
+                  <div><dt className="text-muted-foreground">Prep time</dt><dd className="font-medium">{application.prepMinutes} minutes</dd></div>
+                  {application.offersDelivery ? <div><dt className="text-muted-foreground">Delivery fee</dt><dd className="font-medium">{formatRand(application.deliveryFeeCents)}</dd></div> : null}
+                </dl>
+                {application.reviewMessage ? <p className="mt-3 whitespace-pre-wrap rounded-xl bg-secondary/60 p-3 text-sm"><strong>Previous note:</strong> {application.reviewMessage}</p> : null}
+                {isOpen ? (
+                  <>
+                    <label className="mt-4 block">
+                      <span className="mb-1 block text-sm font-semibold">Review note</span>
+                      <textarea maxLength={1000} rows={2} value={note} onChange={(event) => setNotes((current) => ({ ...current, [application.id]: event.target.value }))} className="w-full rounded-xl border border-input bg-background px-3 py-2" placeholder="Required when asking for more information or declining" data-testid={`input-application-note-${application.id}`} />
+                    </label>
+                    {review.isError ? <p className="mt-2 text-sm font-medium text-destructive" role="alert">{errorMessage(review.error, "The review decision did not save.")}</p> : null}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {application.status === "submitted" ? <button type="button" disabled={review.isPending} onClick={() => decide(application, "under_review")} className={btn.outline} data-testid={`button-application-review-${application.id}`}>Start review</button> : null}
+                      <button type="button" disabled={review.isPending} onClick={() => decide(application, "info_required")} className={btn.outline} data-testid={`button-application-info-${application.id}`}>Request information</button>
+                      <button type="button" disabled={review.isPending} onClick={() => setApproval(application)} className={btn.primary} data-testid={`button-application-approve-${application.id}`}>Approve vendor</button>
+                      <button type="button" disabled={review.isPending} onClick={() => decide(application, "rejected")} className={btn.outline} data-testid={`button-application-reject-${application.id}`}>Decline</button>
+                    </div>
+                  </>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <AlertDialog open={!!approval} onOpenChange={(open) => !open && setApproval(null)}>
+        <AlertDialogContent className="rounded-3xl bg-card">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-2xl font-bold">Approve this vendor?</AlertDialogTitle>
+            <AlertDialogDescription className="text-base">
+              {approval ? `${approval.storeName} will get dashboard access. The vendor must complete store setup and payout verification before the storefront goes live.` : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {review.isError ? <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 font-medium text-destructive">{errorMessage(review.error, "The review decision did not save.")}</p> : null}
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel disabled={review.isPending} className="min-h-12 rounded-full px-6">Go back</AlertDialogCancel>
+            <button
+              type="button"
+              disabled={review.isPending || !approval}
+              onClick={() => {
+                if (!approval) return;
+                decide(approval, "approved");
+                setApproval(null);
+              }}
+              className={btn.primary}
+              data-testid="button-confirm-application-approval"
+            >
+              {review.isPending ? "Approving..." : "Approve vendor"}
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}
+
 export default function AdminPage() {
   useTitle("Admin");
   const { isLoaded, isSignedIn, me } = useSession();
@@ -245,6 +368,12 @@ export default function AdminPage() {
     <div className="shell pt-8 md:pt-12">
       <h1 className="mb-6 text-4xl font-extrabold tracking-tight md:text-5xl">Admin desk</h1>
       <Overview />
+      <VendorApplications />
+      <AdminOnboardingPanel />
+      <AdminOrdersPanel />
+      <AdminStoresPanel />
+      <AdminCategoriesPanel />
+      <AdminProductsPanel />
       <div className="mt-10 grid gap-12 lg:grid-cols-[1.7fr_1fr]">
         <Users myId={me.data.id} />
         <Audit />

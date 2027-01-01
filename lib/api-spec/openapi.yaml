@@ -24,6 +24,15 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HealthStatus" }
+  /storage/health:
+    get:
+      operationId: checkStorageHealth
+      tags: [admin]
+      responses:
+        "200": { description: R2 bucket is reachable }
+        "401": { description: Sign-in required }
+        "403": { description: Administrator access required }
+        "503": { description: R2 bucket is unavailable }
   /marketplace/home:
     get:
       operationId: getMarketplaceHome
@@ -158,7 +167,7 @@ paths:
       operationId: updateUserRole
       tags: [admin]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -187,9 +196,356 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AuditEntry" }
+  /admin/vendor-applications:
+    get:
+      operationId: listVendorApplications
+      tags: [admin]
+      responses:
+        "200":
+          description: Vendor applications awaiting review and prior decisions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/VendorApplicationReview" }
+  /admin/vendor-applications/{id}:
+    patch:
+      operationId: reviewVendorApplication
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorApplicationDecision" }
+      responses:
+        "200":
+          description: Updated application
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorApplicationReview" }
+        "400":
+          description: Invalid or unavailable transition
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiErrorBody" }
+  /admin/vendor-document-requirements:
+    get:
+      operationId: listVendorDocumentRequirements
+      tags: [admin]
+      responses:
+        "200":
+          description: Configured vendor verification document types
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/VendorDocumentRequirement" }
+    post:
+      operationId: createVendorDocumentRequirement
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorDocumentRequirementInput" }
+      responses:
+        "200":
+          description: Saved requirement
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorDocumentRequirement" }
+  /admin/vendor-document-requirements/{id}:
+    patch:
+      operationId: updateVendorDocumentRequirement
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorDocumentRequirementInput" }
+      responses:
+        "200":
+          description: Updated requirement
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorDocumentRequirement" }
+  /admin/vendor-applications/{id}/documents:
+    get:
+      operationId: listVendorApplicationDocuments
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Private document metadata for an application
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/VendorApplicationDocument" }
+  /admin/vendor-applications/{id}/documents/{documentId}:
+    patch:
+      operationId: reviewVendorApplicationDocument
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: documentId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorDocumentDecision" }
+      responses:
+        "200":
+          description: Updated document review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorApplicationDocument" }
+  /admin/vendor-applications/{id}/documents/{documentId}/download:
+    get:
+      operationId: downloadVendorApplicationDocument
+      tags: [admin]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: documentId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Private document download (administrator only)
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+  /vendor/application/documents/{requirementId}:
+    post:
+      operationId: uploadVendorApplicationDocument
+      tags: [vendor]
+      parameters:
+        - { name: requirementId, in: path, required: true, schema: { type: integer } }
+        - { name: x-file-name, in: header, required: true, schema: { type: string, maxLength: 255 } }
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema: { type: string, format: binary }
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Uploaded private document metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorApplicationDocument" }
+  /vendor/application/documents/{documentId}/download:
+    get:
+      operationId: downloadOwnVendorApplicationDocument
+      tags: [vendor]
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Private document download by its applicant
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { description: Document not found or not owned by the applicant }
+  /vendor/logo:
+    get:
+      operationId: getVendorLogo
+      tags: [vendor]
+      responses:
+        "200":
+          description: Current store logo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: [string, "null"] }
+    post:
+      operationId: uploadVendorLogo
+      tags: [vendor]
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+          image/avif: { schema: { type: string, format: binary } }
+      responses:
+        "200":
+          description: Uploaded vendor logo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string }
+  /vendor/application:
+    get:
+      operationId: getVendorApplication
+      tags: [vendor]
+      responses:
+        "200":
+          description: The signed-in user's application, if one exists
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorApplicationState" }
+    put:
+      operationId: saveVendorApplicationDraft
+      tags: [vendor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorApplicationInput" }
+      responses:
+        "200":
+          description: Saved draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorApplicationDraft" }
+    post:
+      operationId: submitVendorApplication
+      tags: [vendor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorApplicationInput" }
+      responses:
+        "200":
+          description: Submitted application
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorApplication" }
+        "400":
+          description: Invalid application
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiErrorBody" }
   # Vendor endpoints only ever act on the signed-in user's own store.
-  # Photo bytes are not part of the generated client: POST /vendor/photos takes a
-  # raw JPEG, PNG or WebP body and returns { url }; GET /photos/{id} serves it.
+  /vendor/application/draft:
+    patch:
+      operationId: patchVendorApplicationDraft
+      tags: [vendor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorApplicationDraftPatch" }
+      responses:
+        "200":
+          description: Saved partial application draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorApplicationDraft" }
+  /vendor/onboarding:
+    get:
+      operationId: getVendorOnboarding
+      tags: [vendor]
+      responses:
+        "200":
+          description: Vendor store setup and activation state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorOnboardingState" }
+  /vendor/onboarding/ready:
+    post:
+      operationId: markVendorOnboardingReady
+      tags: [vendor]
+      responses:
+        "200":
+          description: Store setup marked ready for activation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorOnboardingState" }
+  /vendor/onboarding/activate:
+    post:
+      operationId: activateVendorStore
+      tags: [vendor]
+      responses:
+        "200":
+          description: Store activated for the marketplace
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorOnboardingState" }
+  /vendor/payout/verification:
+    post:
+      operationId: requestVendorPayoutVerification
+      tags: [vendor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorPayoutVerificationInput" }
+      responses:
+        "200":
+          description: Payout verification requested
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorPayoutAccount" }
+  /admin/vendor-onboarding:
+    get:
+      operationId: listAdminVendorOnboarding
+      tags: [admin]
+      responses:
+        "200":
+          description: Application documents and vendor setup readiness
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminVendorOnboarding" }
+  /admin/vendor-onboarding/{storeId}/payout:
+    patch:
+      operationId: reviewVendorPayout
+      tags: [admin]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorPayoutDecision" }
+      responses:
+        "200":
+          description: Updated payout verification state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorPayoutAccount" }
+  /vendor/store:
+    get:
+      operationId: getVendorStore
+      tags: [vendor]
+      responses:
+        "200":
+          description: The signed-in vendor's store profile and setup state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorStore" }
+    put:
+      operationId: updateVendorStore
+      tags: [vendor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorStoreInput" }
+      responses:
+        "200":
+          description: Updated store profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorStore" }
+  # Photo bytes are not part of the generated client: vendor photo and logo
+  # uploads take raw image bodies and return { url }; GET /photos/{id} serves them.
   /vendor/menu:
     get:
       operationId: getVendorMenu
@@ -464,7 +820,7 @@ components:
       type: object
       required: [id, email, name, role, createdAt]
       properties:
-        id: { type: integer }
+        id: { type: string, format: uuid }
         email: { type: string }
         name: { type: ["string", "null"] }
         role: { $ref: "#/components/schemas/Role" }
@@ -494,6 +850,241 @@ components:
         action: { type: string }
         detail: { type: string }
         createdAt: { type: string, format: date-time }
+    VendorStoreInput:
+      type: object
+      required: [name, description, businessType, area, opensAt, closesAt, prepMinutes, offersDelivery, offersCollection, deliveryFeeCents]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        description: { type: string, minLength: 20, maxLength: 1000 }
+        businessType: { type: string, minLength: 2, maxLength: 80 }
+        area: { type: string, minLength: 2, maxLength: 100 }
+        opensAt: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        closesAt: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        prepMinutes: { type: integer, minimum: 1, maximum: 600 }
+        offersDelivery: { type: boolean }
+        offersCollection: { type: boolean }
+        deliveryFeeCents: { type: integer, minimum: 0, maximum: 10000000 }
+        ownerName: { type: ["string", "null"], maxLength: 120 }
+        contactEmail: { type: ["string", "null"], format: email }
+        whatsappNumber: { type: ["string", "null"], maxLength: 30 }
+        physicalAddress: { type: ["string", "null"], maxLength: 300 }
+        serviceArea: { type: ["string", "null"], maxLength: 200 }
+        openingDays: { type: ["array", "null"], items: { type: string, enum: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday] }, maxItems: 7, uniqueItems: true }
+        deliveryRadiusKm: { type: ["integer", "null"], minimum: 1, maximum: 500 }
+    VendorStore:
+      allOf:
+        - $ref: "#/components/schemas/VendorStoreInput"
+        - type: object
+          required: [id, slug, logoUrl, coverUrl, setupStatus, activatedAt, status]
+          properties:
+            id: { type: integer }
+            slug: { type: string }
+            logoUrl: { type: ["string", "null"] }
+            coverUrl: { type: ["string", "null"] }
+            setupStatus: { $ref: "#/components/schemas/VendorSetupStatus" }
+            activatedAt: { type: ["string", "null"], format: date-time }
+            status: { type: string }
+    VendorApplicationStatus:
+      type: string
+      enum: [draft, submitted, under_review, info_required, approved, rejected, suspended]
+    VendorApplicationInput:
+      type: object
+      required: [storeName, description, businessType, area, opensAt, closesAt, prepMinutes, offersDelivery, offersCollection, deliveryFeeCents]
+      properties:
+        storeName: { type: string, minLength: 2, maxLength: 100 }
+        description: { type: string, minLength: 20, maxLength: 1000 }
+        businessType: { type: string, minLength: 2, maxLength: 80 }
+        area: { type: string, minLength: 2, maxLength: 100 }
+        opensAt: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        closesAt: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        prepMinutes: { type: integer, minimum: 1, maximum: 600 }
+        offersDelivery: { type: boolean }
+        offersCollection: { type: boolean }
+        deliveryFeeCents: { type: integer, minimum: 0, maximum: 10000000 }
+        ownerName: { type: ["string", "null"], maxLength: 120 }
+        contactEmail: { type: ["string", "null"], format: email }
+        whatsappNumber: { type: ["string", "null"], maxLength: 30 }
+        physicalAddress: { type: ["string", "null"], maxLength: 300 }
+        serviceArea: { type: ["string", "null"], maxLength: 200 }
+        openingDays: { type: ["array", "null"], items: { type: string, enum: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday] }, maxItems: 7, uniqueItems: true }
+        deliveryRadiusKm: { type: ["integer", "null"], minimum: 1, maximum: 500 }
+        termsAccepted: { type: ["boolean", "null"] }
+    VendorApplicationDraftPatch:
+      type: object
+      properties:
+        storeName: { type: string, maxLength: 100 }
+        description: { type: string, maxLength: 1000 }
+        businessType: { type: string, maxLength: 80 }
+        area: { type: string, maxLength: 100 }
+        opensAt: { type: string, maxLength: 5 }
+        closesAt: { type: string, maxLength: 5 }
+        prepMinutes: { type: integer, minimum: 1, maximum: 600 }
+        offersDelivery: { type: boolean }
+        offersCollection: { type: boolean }
+        deliveryFeeCents: { type: integer, minimum: 0, maximum: 10000000 }
+        ownerName: { type: ["string", "null"], maxLength: 120 }
+        contactEmail: { type: ["string", "null"], maxLength: 320 }
+        whatsappNumber: { type: ["string", "null"], maxLength: 30 }
+        physicalAddress: { type: ["string", "null"], maxLength: 300 }
+        serviceArea: { type: ["string", "null"], maxLength: 200 }
+        openingDays: { type: ["array", "null"], items: { type: string, enum: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday] }, maxItems: 7, uniqueItems: true }
+        deliveryRadiusKm: { type: ["integer", "null"], minimum: 1, maximum: 500 }
+        termsAccepted: { type: ["boolean", "null"] }
+        step: { type: integer, minimum: 1, maximum: 5 }
+    VendorApplicationDraft:
+      allOf:
+        - $ref: "#/components/schemas/VendorApplicationDraftPatch"
+        - type: object
+          required: [id, status, reviewMessage, submittedAt, updatedAt]
+          properties:
+            id: { type: integer }
+            status: { $ref: "#/components/schemas/VendorApplicationStatus" }
+            reviewMessage: { type: [string, "null"] }
+            termsAcceptedAt: { type: ["string", "null"], format: date-time }
+            submittedAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    VendorApplication:
+      allOf:
+        - $ref: "#/components/schemas/VendorApplicationInput"
+        - type: object
+          required: [id, status, reviewMessage, submittedAt, updatedAt]
+          properties:
+            id: { type: integer }
+            status: { $ref: "#/components/schemas/VendorApplicationStatus" }
+            reviewMessage: { type: [string, "null"] }
+            termsAcceptedAt: { type: ["string", "null"], format: date-time }
+            submittedAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    VendorApplicationState:
+      type: object
+      required: [application, requirements, documents]
+      properties:
+        application: { oneOf: [{ $ref: "#/components/schemas/VendorApplication" }, { $ref: "#/components/schemas/VendorApplicationDraft" }, { type: "null" }] }
+        requirements: { type: array, items: { $ref: "#/components/schemas/VendorDocumentRequirement" } }
+        documents: { type: array, items: { $ref: "#/components/schemas/VendorApplicationDocument" } }
+    VendorSetupStatus:
+      type: string
+      enum: [not_started, in_progress, ready_for_activation, active]
+    VendorPayoutStatus:
+      type: string
+      enum: [not_started, pending_verification, verified, action_required]
+    VendorOnboardingChecklist:
+      type: object
+      required: [profileComplete, menuComplete, payoutVerified, termsAccepted, missing]
+      properties:
+        profileComplete: { type: boolean }
+        menuComplete: { type: boolean }
+        payoutVerified: { type: boolean }
+        termsAccepted: { type: boolean }
+        missing: { type: array, items: { type: string } }
+    VendorPayoutAccount:
+      type: object
+      required: [id, storeId, provider, providerReference, status, accountHolderName, accountHolderVerifiedAt, reviewMessage, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        storeId: { type: integer }
+        provider: { type: string }
+        providerReference: { type: string }
+        status: { $ref: "#/components/schemas/VendorPayoutStatus" }
+        accountHolderName: { type: string }
+        accountHolderVerifiedAt: { type: ["string", "null"], format: date-time }
+        reviewMessage: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    VendorOnboardingState:
+      type: object
+      required: [storeId, storeName, storeSlug, setupStatus, activatedAt, checklist, payout]
+      properties:
+        storeId: { type: integer }
+        storeName: { type: string }
+        storeSlug: { type: string }
+        setupStatus: { $ref: "#/components/schemas/VendorSetupStatus" }
+        activatedAt: { type: ["string", "null"], format: date-time }
+        checklist: { $ref: "#/components/schemas/VendorOnboardingChecklist" }
+        payout: { oneOf: [{ $ref: "#/components/schemas/VendorPayoutAccount" }, { type: "null" }] }
+    VendorPayoutVerificationInput:
+      type: object
+      required: [accountHolderName]
+      properties:
+        accountHolderName: { type: string, minLength: 2, maxLength: 120 }
+    VendorPayoutDecision:
+      type: object
+      required: [status, reviewMessage]
+      properties:
+        status: { type: string, enum: [verified, action_required] }
+        reviewMessage: { type: ["string", "null"], maxLength: 1000 }
+    AdminVendorOnboarding:
+      type: object
+      required: [applicationId, storeId, storeName, applicantName, applicantEmail, applicationStatus, setupStatus, payoutStatus, missingDocuments, checklist]
+      properties:
+        applicationId: { type: ["integer", "null"] }
+        storeId: { type: ["integer", "null"] }
+        storeName: { type: string }
+        applicantName: { type: ["string", "null"] }
+        applicantEmail: { type: string }
+        applicationStatus: { oneOf: [{ $ref: "#/components/schemas/VendorApplicationStatus" }, { type: "null" }] }
+        setupStatus: { oneOf: [{ $ref: "#/components/schemas/VendorSetupStatus" }, { type: "null" }] }
+        payoutStatus: { $ref: "#/components/schemas/VendorPayoutStatus" }
+        missingDocuments: { type: array, items: { type: string } }
+        checklist: { oneOf: [{ $ref: "#/components/schemas/VendorOnboardingChecklist" }, { type: "null" }] }
+    VendorDocumentStatus:
+      type: string
+      enum: [pending, accepted, rejected]
+    VendorDocumentRequirementInput:
+      type: object
+      required: [key, label, description, isRequired, isActive, acceptedMimeTypes, maxBytes, retentionDays, sortOrder]
+      properties:
+        key: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{1,59}$' }
+        label: { type: string, minLength: 2, maxLength: 100 }
+        description: { type: string, maxLength: 500 }
+        isRequired: { type: boolean }
+        isActive: { type: boolean }
+        acceptedMimeTypes: { type: array, minItems: 1, maxItems: 4, uniqueItems: true, items: { type: string, enum: [application/pdf, image/jpeg, image/png, image/webp] } }
+        maxBytes: { type: integer, minimum: 1, maximum: 10485760 }
+        retentionDays: { type: integer, minimum: 1, maximum: 3650 }
+        sortOrder: { type: integer, minimum: 0, maximum: 10000 }
+    VendorDocumentRequirement:
+      allOf:
+        - $ref: "#/components/schemas/VendorDocumentRequirementInput"
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer }
+    VendorApplicationDocument:
+      type: object
+      required: [id, requirementId, requirementLabel, fileName, contentType, sizeBytes, status, reviewMessage, uploadedAt, expiresAt]
+      properties:
+        id: { type: integer }
+        requirementId: { type: integer }
+        requirementLabel: { type: string }
+        fileName: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer }
+        status: { $ref: "#/components/schemas/VendorDocumentStatus" }
+        reviewMessage: { type: [string, "null"] }
+        uploadedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+    VendorDocumentDecision:
+      type: object
+      required: [status, reviewMessage]
+      properties:
+        status: { type: string, enum: [accepted, rejected] }
+        reviewMessage: { type: [string, "null"], maxLength: 1000 }
+    VendorApplicationDecision:
+      type: object
+      required: [status, reviewMessage]
+      properties:
+        status: { $ref: "#/components/schemas/VendorApplicationStatus" }
+        reviewMessage: { type: [string, "null"], maxLength: 1000 }
+    VendorApplicationReview:
+      allOf:
+        - $ref: "#/components/schemas/VendorApplication"
+        - type: object
+          required: [userId, applicantName, applicantEmail]
+          properties:
+            userId: { type: string, format: uuid }
+            applicantName: { type: [string, "null"] }
+            applicantEmail: { type: string }
     CategoryInput:
       type: object
       required: [name, parentId, isActive]

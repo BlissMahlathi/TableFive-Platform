@@ -13,6 +13,9 @@ export const HealthCheckResponse = zod.object({
 })
 
 
+export const CheckStorageHealthResponse = zod.unknown()
+
+
 export const GetMarketplaceHomeResponse = zod.object({
   "featuredVendors": zod.array(zod.object({
   "id": zod.int(),
@@ -240,7 +243,7 @@ export const GetProductResponse = zod.object({
 
 
 export const GetMeResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.uuid(),
   "email": zod.string(),
   "name": zod.string().nullable(),
   "role": zod.enum(['customer', 'vendor', 'admin']),
@@ -260,7 +263,7 @@ export const GetAdminOverviewResponse = zod.object({
 
 
 export const ListUsersResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.uuid(),
   "email": zod.string(),
   "name": zod.string().nullable(),
   "role": zod.enum(['customer', 'vendor', 'admin']),
@@ -270,7 +273,7 @@ export const ListUsersResponse = zod.array(ListUsersResponseItem)
 
 
 export const UpdateUserRoleParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.uuid()
 })
 
 export const UpdateUserRoleBody = zod.object({
@@ -278,7 +281,7 @@ export const UpdateUserRoleBody = zod.object({
 })
 
 export const UpdateUserRoleResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.uuid(),
   "email": zod.string(),
   "name": zod.string().nullable(),
   "role": zod.enum(['customer', 'vendor', 'admin']),
@@ -294,6 +297,1310 @@ export const ListAuditLogResponseItem = zod.object({
   "createdAt": zod.coerce.date()
 })
 export const ListAuditLogResponse = zod.array(ListAuditLogResponseItem)
+
+
+export const listVendorApplicationsResponseOneOneStoreNameMin = 2;
+export const listVendorApplicationsResponseOneOneStoreNameMax = 100;
+
+export const listVendorApplicationsResponseOneOneDescriptionMin = 20;
+export const listVendorApplicationsResponseOneOneDescriptionMax = 1000;
+
+export const listVendorApplicationsResponseOneOneBusinessTypeMin = 2;
+export const listVendorApplicationsResponseOneOneBusinessTypeMax = 80;
+
+export const listVendorApplicationsResponseOneOneAreaMin = 2;
+export const listVendorApplicationsResponseOneOneAreaMax = 100;
+
+export const listVendorApplicationsResponseOneOneOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const listVendorApplicationsResponseOneOneClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const listVendorApplicationsResponseOneOnePrepMinutesMin = 1;
+export const listVendorApplicationsResponseOneOnePrepMinutesMax = 600;
+
+export const listVendorApplicationsResponseOneOneDeliveryFeeCentsMin = 0;
+export const listVendorApplicationsResponseOneOneDeliveryFeeCentsMax = 10000000;
+
+export const listVendorApplicationsResponseOneOneOwnerNameMax = 120;
+
+export const listVendorApplicationsResponseOneOneWhatsappNumberMax = 30;
+
+export const listVendorApplicationsResponseOneOnePhysicalAddressMax = 300;
+
+export const listVendorApplicationsResponseOneOneServiceAreaMax = 200;
+
+export const listVendorApplicationsResponseOneOneOpeningDaysMax = 7;
+
+export const listVendorApplicationsResponseOneOneDeliveryRadiusKmMin = 1;
+export const listVendorApplicationsResponseOneOneDeliveryRadiusKmMax = 500;
+
+
+
+export const ListVendorApplicationsResponseItem = zod.object({
+  "storeName": zod.string().min(listVendorApplicationsResponseOneOneStoreNameMin).max(listVendorApplicationsResponseOneOneStoreNameMax),
+  "description": zod.string().min(listVendorApplicationsResponseOneOneDescriptionMin).max(listVendorApplicationsResponseOneOneDescriptionMax),
+  "businessType": zod.string().min(listVendorApplicationsResponseOneOneBusinessTypeMin).max(listVendorApplicationsResponseOneOneBusinessTypeMax),
+  "area": zod.string().min(listVendorApplicationsResponseOneOneAreaMin).max(listVendorApplicationsResponseOneOneAreaMax),
+  "opensAt": zod.string().regex(listVendorApplicationsResponseOneOneOpensAtRegExp),
+  "closesAt": zod.string().regex(listVendorApplicationsResponseOneOneClosesAtRegExp),
+  "prepMinutes": zod.int().min(listVendorApplicationsResponseOneOnePrepMinutesMin).max(listVendorApplicationsResponseOneOnePrepMinutesMax),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int().min(listVendorApplicationsResponseOneOneDeliveryFeeCentsMin).max(listVendorApplicationsResponseOneOneDeliveryFeeCentsMax),
+  "ownerName": zod.string().max(listVendorApplicationsResponseOneOneOwnerNameMax).nullish(),
+  "contactEmail": zod.email().nullish(),
+  "whatsappNumber": zod.string().max(listVendorApplicationsResponseOneOneWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(listVendorApplicationsResponseOneOnePhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(listVendorApplicationsResponseOneOneServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(listVendorApplicationsResponseOneOneOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(listVendorApplicationsResponseOneOneDeliveryRadiusKmMin).max(listVendorApplicationsResponseOneOneDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish()
+}).and(zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),
+  "reviewMessage": zod.string().nullable(),
+  "termsAcceptedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).and(zod.object({
+  "userId": zod.uuid(),
+  "applicantName": zod.string().nullable(),
+  "applicantEmail": zod.string()
+}))
+export const ListVendorApplicationsResponse = zod.array(ListVendorApplicationsResponseItem)
+
+
+export const ReviewVendorApplicationParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const reviewVendorApplicationBodyReviewMessageMax = 1000;
+
+
+
+export const ReviewVendorApplicationBody = zod.object({
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),
+  "reviewMessage": zod.string().max(reviewVendorApplicationBodyReviewMessageMax).nullable()
+})
+
+export const reviewVendorApplicationResponseOneOneStoreNameMin = 2;
+export const reviewVendorApplicationResponseOneOneStoreNameMax = 100;
+
+export const reviewVendorApplicationResponseOneOneDescriptionMin = 20;
+export const reviewVendorApplicationResponseOneOneDescriptionMax = 1000;
+
+export const reviewVendorApplicationResponseOneOneBusinessTypeMin = 2;
+export const reviewVendorApplicationResponseOneOneBusinessTypeMax = 80;
+
+export const reviewVendorApplicationResponseOneOneAreaMin = 2;
+export const reviewVendorApplicationResponseOneOneAreaMax = 100;
+
+export const reviewVendorApplicationResponseOneOneOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const reviewVendorApplicationResponseOneOneClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const reviewVendorApplicationResponseOneOnePrepMinutesMin = 1;
+export const reviewVendorApplicationResponseOneOnePrepMinutesMax = 600;
+
+export const reviewVendorApplicationResponseOneOneDeliveryFeeCentsMin = 0;
+export const reviewVendorApplicationResponseOneOneDeliveryFeeCentsMax = 10000000;
+
+export const reviewVendorApplicationResponseOneOneOwnerNameMax = 120;
+
+export const reviewVendorApplicationResponseOneOneWhatsappNumberMax = 30;
+
+export const reviewVendorApplicationResponseOneOnePhysicalAddressMax = 300;
+
+export const reviewVendorApplicationResponseOneOneServiceAreaMax = 200;
+
+export const reviewVendorApplicationResponseOneOneOpeningDaysMax = 7;
+
+export const reviewVendorApplicationResponseOneOneDeliveryRadiusKmMin = 1;
+export const reviewVendorApplicationResponseOneOneDeliveryRadiusKmMax = 500;
+
+
+
+export const ReviewVendorApplicationResponse = zod.object({
+  "storeName": zod.string().min(reviewVendorApplicationResponseOneOneStoreNameMin).max(reviewVendorApplicationResponseOneOneStoreNameMax),
+  "description": zod.string().min(reviewVendorApplicationResponseOneOneDescriptionMin).max(reviewVendorApplicationResponseOneOneDescriptionMax),
+  "businessType": zod.string().min(reviewVendorApplicationResponseOneOneBusinessTypeMin).max(reviewVendorApplicationResponseOneOneBusinessTypeMax),
+  "area": zod.string().min(reviewVendorApplicationResponseOneOneAreaMin).max(reviewVendorApplicationResponseOneOneAreaMax),
+  "opensAt": zod.string().regex(reviewVendorApplicationResponseOneOneOpensAtRegExp),
+  "closesAt": zod.string().regex(reviewVendorApplicationResponseOneOneClosesAtRegExp),
+  "prepMinutes": zod.int().min(reviewVendorApplicationResponseOneOnePrepMinutesMin).max(reviewVendorApplicationResponseOneOnePrepMinutesMax),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int().min(reviewVendorApplicationResponseOneOneDeliveryFeeCentsMin).max(reviewVendorApplicationResponseOneOneDeliveryFeeCentsMax),
+  "ownerName": zod.string().max(reviewVendorApplicationResponseOneOneOwnerNameMax).nullish(),
+  "contactEmail": zod.email().nullish(),
+  "whatsappNumber": zod.string().max(reviewVendorApplicationResponseOneOneWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(reviewVendorApplicationResponseOneOnePhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(reviewVendorApplicationResponseOneOneServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(reviewVendorApplicationResponseOneOneOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(reviewVendorApplicationResponseOneOneDeliveryRadiusKmMin).max(reviewVendorApplicationResponseOneOneDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish()
+}).and(zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),
+  "reviewMessage": zod.string().nullable(),
+  "termsAcceptedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})).and(zod.object({
+  "userId": zod.uuid(),
+  "applicantName": zod.string().nullable(),
+  "applicantEmail": zod.string()
+}))
+
+
+export const listVendorDocumentRequirementsResponseOneKeyRegExp = new RegExp('^[a-z0-9][a-z0-9_-]{1,59}$');
+export const listVendorDocumentRequirementsResponseOneLabelMin = 2;
+export const listVendorDocumentRequirementsResponseOneLabelMax = 100;
+
+export const listVendorDocumentRequirementsResponseOneDescriptionMax = 500;
+
+export const listVendorDocumentRequirementsResponseOneAcceptedMimeTypesMin = 1;
+export const listVendorDocumentRequirementsResponseOneAcceptedMimeTypesMax = 4;
+
+export const listVendorDocumentRequirementsResponseOneMaxBytesMin = 1;
+export const listVendorDocumentRequirementsResponseOneMaxBytesMax = 10485760;
+
+export const listVendorDocumentRequirementsResponseOneRetentionDaysMin = 1;
+export const listVendorDocumentRequirementsResponseOneRetentionDaysMax = 3650;
+
+export const listVendorDocumentRequirementsResponseOneSortOrderMin = 0;
+export const listVendorDocumentRequirementsResponseOneSortOrderMax = 10000;
+
+
+
+export const ListVendorDocumentRequirementsResponseItem = zod.object({
+  "key": zod.string().regex(listVendorDocumentRequirementsResponseOneKeyRegExp),
+  "label": zod.string().min(listVendorDocumentRequirementsResponseOneLabelMin).max(listVendorDocumentRequirementsResponseOneLabelMax),
+  "description": zod.string().max(listVendorDocumentRequirementsResponseOneDescriptionMax),
+  "isRequired": zod.boolean(),
+  "isActive": zod.boolean(),
+  "acceptedMimeTypes": zod.array(zod.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])).min(listVendorDocumentRequirementsResponseOneAcceptedMimeTypesMin).max(listVendorDocumentRequirementsResponseOneAcceptedMimeTypesMax),
+  "maxBytes": zod.int().min(listVendorDocumentRequirementsResponseOneMaxBytesMin).max(listVendorDocumentRequirementsResponseOneMaxBytesMax),
+  "retentionDays": zod.int().min(listVendorDocumentRequirementsResponseOneRetentionDaysMin).max(listVendorDocumentRequirementsResponseOneRetentionDaysMax),
+  "sortOrder": zod.int().min(listVendorDocumentRequirementsResponseOneSortOrderMin).max(listVendorDocumentRequirementsResponseOneSortOrderMax)
+}).and(zod.object({
+  "id": zod.int()
+}))
+export const ListVendorDocumentRequirementsResponse = zod.array(ListVendorDocumentRequirementsResponseItem)
+
+
+export const createVendorDocumentRequirementBodyKeyRegExp = new RegExp('^[a-z0-9][a-z0-9_-]{1,59}$');
+export const createVendorDocumentRequirementBodyLabelMin = 2;
+export const createVendorDocumentRequirementBodyLabelMax = 100;
+
+export const createVendorDocumentRequirementBodyDescriptionMax = 500;
+
+export const createVendorDocumentRequirementBodyAcceptedMimeTypesMin = 1;
+export const createVendorDocumentRequirementBodyAcceptedMimeTypesMax = 4;
+
+export const createVendorDocumentRequirementBodyMaxBytesMin = 1;
+export const createVendorDocumentRequirementBodyMaxBytesMax = 10485760;
+
+export const createVendorDocumentRequirementBodyRetentionDaysMin = 1;
+export const createVendorDocumentRequirementBodyRetentionDaysMax = 3650;
+
+export const createVendorDocumentRequirementBodySortOrderMin = 0;
+export const createVendorDocumentRequirementBodySortOrderMax = 10000;
+
+
+
+export const CreateVendorDocumentRequirementBody = zod.object({
+  "key": zod.string().regex(createVendorDocumentRequirementBodyKeyRegExp),
+  "label": zod.string().min(createVendorDocumentRequirementBodyLabelMin).max(createVendorDocumentRequirementBodyLabelMax),
+  "description": zod.string().max(createVendorDocumentRequirementBodyDescriptionMax),
+  "isRequired": zod.boolean(),
+  "isActive": zod.boolean(),
+  "acceptedMimeTypes": zod.array(zod.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])).min(createVendorDocumentRequirementBodyAcceptedMimeTypesMin).max(createVendorDocumentRequirementBodyAcceptedMimeTypesMax),
+  "maxBytes": zod.int().min(createVendorDocumentRequirementBodyMaxBytesMin).max(createVendorDocumentRequirementBodyMaxBytesMax),
+  "retentionDays": zod.int().min(createVendorDocumentRequirementBodyRetentionDaysMin).max(createVendorDocumentRequirementBodyRetentionDaysMax),
+  "sortOrder": zod.int().min(createVendorDocumentRequirementBodySortOrderMin).max(createVendorDocumentRequirementBodySortOrderMax)
+})
+
+export const createVendorDocumentRequirementResponseOneKeyRegExp = new RegExp('^[a-z0-9][a-z0-9_-]{1,59}$');
+export const createVendorDocumentRequirementResponseOneLabelMin = 2;
+export const createVendorDocumentRequirementResponseOneLabelMax = 100;
+
+export const createVendorDocumentRequirementResponseOneDescriptionMax = 500;
+
+export const createVendorDocumentRequirementResponseOneAcceptedMimeTypesMin = 1;
+export const createVendorDocumentRequirementResponseOneAcceptedMimeTypesMax = 4;
+
+export const createVendorDocumentRequirementResponseOneMaxBytesMin = 1;
+export const createVendorDocumentRequirementResponseOneMaxBytesMax = 10485760;
+
+export const createVendorDocumentRequirementResponseOneRetentionDaysMin = 1;
+export const createVendorDocumentRequirementResponseOneRetentionDaysMax = 3650;
+
+export const createVendorDocumentRequirementResponseOneSortOrderMin = 0;
+export const createVendorDocumentRequirementResponseOneSortOrderMax = 10000;
+
+
+
+export const CreateVendorDocumentRequirementResponse = zod.object({
+  "key": zod.string().regex(createVendorDocumentRequirementResponseOneKeyRegExp),
+  "label": zod.string().min(createVendorDocumentRequirementResponseOneLabelMin).max(createVendorDocumentRequirementResponseOneLabelMax),
+  "description": zod.string().max(createVendorDocumentRequirementResponseOneDescriptionMax),
+  "isRequired": zod.boolean(),
+  "isActive": zod.boolean(),
+  "acceptedMimeTypes": zod.array(zod.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])).min(createVendorDocumentRequirementResponseOneAcceptedMimeTypesMin).max(createVendorDocumentRequirementResponseOneAcceptedMimeTypesMax),
+  "maxBytes": zod.int().min(createVendorDocumentRequirementResponseOneMaxBytesMin).max(createVendorDocumentRequirementResponseOneMaxBytesMax),
+  "retentionDays": zod.int().min(createVendorDocumentRequirementResponseOneRetentionDaysMin).max(createVendorDocumentRequirementResponseOneRetentionDaysMax),
+  "sortOrder": zod.int().min(createVendorDocumentRequirementResponseOneSortOrderMin).max(createVendorDocumentRequirementResponseOneSortOrderMax)
+}).and(zod.object({
+  "id": zod.int()
+}))
+
+
+export const UpdateVendorDocumentRequirementParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const updateVendorDocumentRequirementBodyKeyRegExp = new RegExp('^[a-z0-9][a-z0-9_-]{1,59}$');
+export const updateVendorDocumentRequirementBodyLabelMin = 2;
+export const updateVendorDocumentRequirementBodyLabelMax = 100;
+
+export const updateVendorDocumentRequirementBodyDescriptionMax = 500;
+
+export const updateVendorDocumentRequirementBodyAcceptedMimeTypesMin = 1;
+export const updateVendorDocumentRequirementBodyAcceptedMimeTypesMax = 4;
+
+export const updateVendorDocumentRequirementBodyMaxBytesMin = 1;
+export const updateVendorDocumentRequirementBodyMaxBytesMax = 10485760;
+
+export const updateVendorDocumentRequirementBodyRetentionDaysMin = 1;
+export const updateVendorDocumentRequirementBodyRetentionDaysMax = 3650;
+
+export const updateVendorDocumentRequirementBodySortOrderMin = 0;
+export const updateVendorDocumentRequirementBodySortOrderMax = 10000;
+
+
+
+export const UpdateVendorDocumentRequirementBody = zod.object({
+  "key": zod.string().regex(updateVendorDocumentRequirementBodyKeyRegExp),
+  "label": zod.string().min(updateVendorDocumentRequirementBodyLabelMin).max(updateVendorDocumentRequirementBodyLabelMax),
+  "description": zod.string().max(updateVendorDocumentRequirementBodyDescriptionMax),
+  "isRequired": zod.boolean(),
+  "isActive": zod.boolean(),
+  "acceptedMimeTypes": zod.array(zod.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])).min(updateVendorDocumentRequirementBodyAcceptedMimeTypesMin).max(updateVendorDocumentRequirementBodyAcceptedMimeTypesMax),
+  "maxBytes": zod.int().min(updateVendorDocumentRequirementBodyMaxBytesMin).max(updateVendorDocumentRequirementBodyMaxBytesMax),
+  "retentionDays": zod.int().min(updateVendorDocumentRequirementBodyRetentionDaysMin).max(updateVendorDocumentRequirementBodyRetentionDaysMax),
+  "sortOrder": zod.int().min(updateVendorDocumentRequirementBodySortOrderMin).max(updateVendorDocumentRequirementBodySortOrderMax)
+})
+
+export const updateVendorDocumentRequirementResponseOneKeyRegExp = new RegExp('^[a-z0-9][a-z0-9_-]{1,59}$');
+export const updateVendorDocumentRequirementResponseOneLabelMin = 2;
+export const updateVendorDocumentRequirementResponseOneLabelMax = 100;
+
+export const updateVendorDocumentRequirementResponseOneDescriptionMax = 500;
+
+export const updateVendorDocumentRequirementResponseOneAcceptedMimeTypesMin = 1;
+export const updateVendorDocumentRequirementResponseOneAcceptedMimeTypesMax = 4;
+
+export const updateVendorDocumentRequirementResponseOneMaxBytesMin = 1;
+export const updateVendorDocumentRequirementResponseOneMaxBytesMax = 10485760;
+
+export const updateVendorDocumentRequirementResponseOneRetentionDaysMin = 1;
+export const updateVendorDocumentRequirementResponseOneRetentionDaysMax = 3650;
+
+export const updateVendorDocumentRequirementResponseOneSortOrderMin = 0;
+export const updateVendorDocumentRequirementResponseOneSortOrderMax = 10000;
+
+
+
+export const UpdateVendorDocumentRequirementResponse = zod.object({
+  "key": zod.string().regex(updateVendorDocumentRequirementResponseOneKeyRegExp),
+  "label": zod.string().min(updateVendorDocumentRequirementResponseOneLabelMin).max(updateVendorDocumentRequirementResponseOneLabelMax),
+  "description": zod.string().max(updateVendorDocumentRequirementResponseOneDescriptionMax),
+  "isRequired": zod.boolean(),
+  "isActive": zod.boolean(),
+  "acceptedMimeTypes": zod.array(zod.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])).min(updateVendorDocumentRequirementResponseOneAcceptedMimeTypesMin).max(updateVendorDocumentRequirementResponseOneAcceptedMimeTypesMax),
+  "maxBytes": zod.int().min(updateVendorDocumentRequirementResponseOneMaxBytesMin).max(updateVendorDocumentRequirementResponseOneMaxBytesMax),
+  "retentionDays": zod.int().min(updateVendorDocumentRequirementResponseOneRetentionDaysMin).max(updateVendorDocumentRequirementResponseOneRetentionDaysMax),
+  "sortOrder": zod.int().min(updateVendorDocumentRequirementResponseOneSortOrderMin).max(updateVendorDocumentRequirementResponseOneSortOrderMax)
+}).and(zod.object({
+  "id": zod.int()
+}))
+
+
+export const ListVendorApplicationDocumentsParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ListVendorApplicationDocumentsResponseItem = zod.object({
+  "id": zod.int(),
+  "requirementId": zod.int(),
+  "requirementLabel": zod.string(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "reviewMessage": zod.string().nullable(),
+  "uploadedAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date()
+})
+export const ListVendorApplicationDocumentsResponse = zod.array(ListVendorApplicationDocumentsResponseItem)
+
+
+export const ReviewVendorApplicationDocumentParams = zod.object({
+  "id": zod.coerce.number().int(),
+  "documentId": zod.coerce.number().int()
+})
+
+export const reviewVendorApplicationDocumentBodyReviewMessageMax = 1000;
+
+
+
+export const ReviewVendorApplicationDocumentBody = zod.object({
+  "status": zod.enum(['accepted', 'rejected']),
+  "reviewMessage": zod.string().max(reviewVendorApplicationDocumentBodyReviewMessageMax).nullable()
+})
+
+export const ReviewVendorApplicationDocumentResponse = zod.object({
+  "id": zod.int(),
+  "requirementId": zod.int(),
+  "requirementLabel": zod.string(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "reviewMessage": zod.string().nullable(),
+  "uploadedAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date()
+})
+
+
+export const DownloadVendorApplicationDocumentParams = zod.object({
+  "id": zod.coerce.number().int(),
+  "documentId": zod.coerce.number().int()
+})
+
+export const DownloadVendorApplicationDocumentResponse = zod.unknown()
+
+
+export const UploadVendorApplicationDocumentParams = zod.object({
+  "requirementId": zod.coerce.number().int()
+})
+
+export const uploadVendorApplicationDocumentHeaderXFileNameMax = 255;
+
+
+
+export const UploadVendorApplicationDocumentHeader = zod.object({
+  "x-file-name": zod.string().max(uploadVendorApplicationDocumentHeaderXFileNameMax)
+})
+
+export const UploadVendorApplicationDocumentResponse = zod.object({
+  "id": zod.int(),
+  "requirementId": zod.int(),
+  "requirementLabel": zod.string(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "reviewMessage": zod.string().nullable(),
+  "uploadedAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date()
+})
+
+
+export const DownloadOwnVendorApplicationDocumentParams = zod.object({
+  "documentId": zod.coerce.number().int()
+})
+
+export const DownloadOwnVendorApplicationDocumentResponse = zod.unknown()
+
+
+export const GetVendorLogoResponse = zod.object({
+  "url": zod.string().nullish()
+})
+
+
+export const UploadVendorLogoResponse = zod.object({
+  "url": zod.string().optional()
+})
+
+
+export const getVendorApplicationResponseApplicationOneOneStoreNameMin = 2;
+export const getVendorApplicationResponseApplicationOneOneStoreNameMax = 100;
+
+export const getVendorApplicationResponseApplicationOneOneDescriptionMin = 20;
+export const getVendorApplicationResponseApplicationOneOneDescriptionMax = 1000;
+
+export const getVendorApplicationResponseApplicationOneOneBusinessTypeMin = 2;
+export const getVendorApplicationResponseApplicationOneOneBusinessTypeMax = 80;
+
+export const getVendorApplicationResponseApplicationOneOneAreaMin = 2;
+export const getVendorApplicationResponseApplicationOneOneAreaMax = 100;
+
+export const getVendorApplicationResponseApplicationOneOneOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getVendorApplicationResponseApplicationOneOneClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getVendorApplicationResponseApplicationOneOnePrepMinutesMin = 1;
+export const getVendorApplicationResponseApplicationOneOnePrepMinutesMax = 600;
+
+export const getVendorApplicationResponseApplicationOneOneDeliveryFeeCentsMin = 0;
+export const getVendorApplicationResponseApplicationOneOneDeliveryFeeCentsMax = 10000000;
+
+export const getVendorApplicationResponseApplicationOneOneOwnerNameMax = 120;
+
+export const getVendorApplicationResponseApplicationOneOneWhatsappNumberMax = 30;
+
+export const getVendorApplicationResponseApplicationOneOnePhysicalAddressMax = 300;
+
+export const getVendorApplicationResponseApplicationOneOneServiceAreaMax = 200;
+
+export const getVendorApplicationResponseApplicationOneOneOpeningDaysMax = 7;
+
+export const getVendorApplicationResponseApplicationOneOneDeliveryRadiusKmMin = 1;
+export const getVendorApplicationResponseApplicationOneOneDeliveryRadiusKmMax = 500;
+
+export const getVendorApplicationResponseApplicationTwoOneStoreNameMax = 100;
+
+export const getVendorApplicationResponseApplicationTwoOneDescriptionMax = 1000;
+
+export const getVendorApplicationResponseApplicationTwoOneBusinessTypeMax = 80;
+
+export const getVendorApplicationResponseApplicationTwoOneAreaMax = 100;
+
+export const getVendorApplicationResponseApplicationTwoOneOpensAtMax = 5;
+
+export const getVendorApplicationResponseApplicationTwoOneClosesAtMax = 5;
+
+export const getVendorApplicationResponseApplicationTwoOnePrepMinutesMin = 1;
+export const getVendorApplicationResponseApplicationTwoOnePrepMinutesMax = 600;
+
+export const getVendorApplicationResponseApplicationTwoOneDeliveryFeeCentsMin = 0;
+export const getVendorApplicationResponseApplicationTwoOneDeliveryFeeCentsMax = 10000000;
+
+export const getVendorApplicationResponseApplicationTwoOneOwnerNameMax = 120;
+
+export const getVendorApplicationResponseApplicationTwoOneContactEmailMax = 320;
+
+export const getVendorApplicationResponseApplicationTwoOneWhatsappNumberMax = 30;
+
+export const getVendorApplicationResponseApplicationTwoOnePhysicalAddressMax = 300;
+
+export const getVendorApplicationResponseApplicationTwoOneServiceAreaMax = 200;
+
+export const getVendorApplicationResponseApplicationTwoOneOpeningDaysMax = 7;
+
+export const getVendorApplicationResponseApplicationTwoOneDeliveryRadiusKmMin = 1;
+export const getVendorApplicationResponseApplicationTwoOneDeliveryRadiusKmMax = 500;
+
+export const getVendorApplicationResponseApplicationTwoOneStepMin = 1;
+export const getVendorApplicationResponseApplicationTwoOneStepMax = 5;
+
+export const getVendorApplicationResponseRequirementsItemOneKeyRegExp = new RegExp('^[a-z0-9][a-z0-9_-]{1,59}$');
+export const getVendorApplicationResponseRequirementsItemOneLabelMin = 2;
+export const getVendorApplicationResponseRequirementsItemOneLabelMax = 100;
+
+export const getVendorApplicationResponseRequirementsItemOneDescriptionMax = 500;
+
+export const getVendorApplicationResponseRequirementsItemOneAcceptedMimeTypesMin = 1;
+export const getVendorApplicationResponseRequirementsItemOneAcceptedMimeTypesMax = 4;
+
+export const getVendorApplicationResponseRequirementsItemOneMaxBytesMin = 1;
+export const getVendorApplicationResponseRequirementsItemOneMaxBytesMax = 10485760;
+
+export const getVendorApplicationResponseRequirementsItemOneRetentionDaysMin = 1;
+export const getVendorApplicationResponseRequirementsItemOneRetentionDaysMax = 3650;
+
+export const getVendorApplicationResponseRequirementsItemOneSortOrderMin = 0;
+export const getVendorApplicationResponseRequirementsItemOneSortOrderMax = 10000;
+
+
+
+export const GetVendorApplicationResponse = zod.object({
+  "application": zod.union([zod.object({
+  "storeName": zod.string().min(getVendorApplicationResponseApplicationOneOneStoreNameMin).max(getVendorApplicationResponseApplicationOneOneStoreNameMax),
+  "description": zod.string().min(getVendorApplicationResponseApplicationOneOneDescriptionMin).max(getVendorApplicationResponseApplicationOneOneDescriptionMax),
+  "businessType": zod.string().min(getVendorApplicationResponseApplicationOneOneBusinessTypeMin).max(getVendorApplicationResponseApplicationOneOneBusinessTypeMax),
+  "area": zod.string().min(getVendorApplicationResponseApplicationOneOneAreaMin).max(getVendorApplicationResponseApplicationOneOneAreaMax),
+  "opensAt": zod.string().regex(getVendorApplicationResponseApplicationOneOneOpensAtRegExp),
+  "closesAt": zod.string().regex(getVendorApplicationResponseApplicationOneOneClosesAtRegExp),
+  "prepMinutes": zod.int().min(getVendorApplicationResponseApplicationOneOnePrepMinutesMin).max(getVendorApplicationResponseApplicationOneOnePrepMinutesMax),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int().min(getVendorApplicationResponseApplicationOneOneDeliveryFeeCentsMin).max(getVendorApplicationResponseApplicationOneOneDeliveryFeeCentsMax),
+  "ownerName": zod.string().max(getVendorApplicationResponseApplicationOneOneOwnerNameMax).nullish(),
+  "contactEmail": zod.email().nullish(),
+  "whatsappNumber": zod.string().max(getVendorApplicationResponseApplicationOneOneWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(getVendorApplicationResponseApplicationOneOnePhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(getVendorApplicationResponseApplicationOneOneServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(getVendorApplicationResponseApplicationOneOneOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(getVendorApplicationResponseApplicationOneOneDeliveryRadiusKmMin).max(getVendorApplicationResponseApplicationOneOneDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish()
+}).and(zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),
+  "reviewMessage": zod.string().nullable(),
+  "termsAcceptedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),zod.object({
+  "storeName": zod.string().max(getVendorApplicationResponseApplicationTwoOneStoreNameMax).optional(),
+  "description": zod.string().max(getVendorApplicationResponseApplicationTwoOneDescriptionMax).optional(),
+  "businessType": zod.string().max(getVendorApplicationResponseApplicationTwoOneBusinessTypeMax).optional(),
+  "area": zod.string().max(getVendorApplicationResponseApplicationTwoOneAreaMax).optional(),
+  "opensAt": zod.string().max(getVendorApplicationResponseApplicationTwoOneOpensAtMax).optional(),
+  "closesAt": zod.string().max(getVendorApplicationResponseApplicationTwoOneClosesAtMax).optional(),
+  "prepMinutes": zod.int().min(getVendorApplicationResponseApplicationTwoOnePrepMinutesMin).max(getVendorApplicationResponseApplicationTwoOnePrepMinutesMax).optional(),
+  "offersDelivery": zod.boolean().optional(),
+  "offersCollection": zod.boolean().optional(),
+  "deliveryFeeCents": zod.int().min(getVendorApplicationResponseApplicationTwoOneDeliveryFeeCentsMin).max(getVendorApplicationResponseApplicationTwoOneDeliveryFeeCentsMax).optional(),
+  "ownerName": zod.string().max(getVendorApplicationResponseApplicationTwoOneOwnerNameMax).nullish(),
+  "contactEmail": zod.string().max(getVendorApplicationResponseApplicationTwoOneContactEmailMax).nullish(),
+  "whatsappNumber": zod.string().max(getVendorApplicationResponseApplicationTwoOneWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(getVendorApplicationResponseApplicationTwoOnePhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(getVendorApplicationResponseApplicationTwoOneServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(getVendorApplicationResponseApplicationTwoOneOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(getVendorApplicationResponseApplicationTwoOneDeliveryRadiusKmMin).max(getVendorApplicationResponseApplicationTwoOneDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish(),
+  "step": zod.int().min(getVendorApplicationResponseApplicationTwoOneStepMin).max(getVendorApplicationResponseApplicationTwoOneStepMax).optional()
+}).and(zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),
+  "reviewMessage": zod.string().nullable(),
+  "termsAcceptedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),zod.null()]),
+  "requirements": zod.array(zod.object({
+  "key": zod.string().regex(getVendorApplicationResponseRequirementsItemOneKeyRegExp),
+  "label": zod.string().min(getVendorApplicationResponseRequirementsItemOneLabelMin).max(getVendorApplicationResponseRequirementsItemOneLabelMax),
+  "description": zod.string().max(getVendorApplicationResponseRequirementsItemOneDescriptionMax),
+  "isRequired": zod.boolean(),
+  "isActive": zod.boolean(),
+  "acceptedMimeTypes": zod.array(zod.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])).min(getVendorApplicationResponseRequirementsItemOneAcceptedMimeTypesMin).max(getVendorApplicationResponseRequirementsItemOneAcceptedMimeTypesMax),
+  "maxBytes": zod.int().min(getVendorApplicationResponseRequirementsItemOneMaxBytesMin).max(getVendorApplicationResponseRequirementsItemOneMaxBytesMax),
+  "retentionDays": zod.int().min(getVendorApplicationResponseRequirementsItemOneRetentionDaysMin).max(getVendorApplicationResponseRequirementsItemOneRetentionDaysMax),
+  "sortOrder": zod.int().min(getVendorApplicationResponseRequirementsItemOneSortOrderMin).max(getVendorApplicationResponseRequirementsItemOneSortOrderMax)
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "documents": zod.array(zod.object({
+  "id": zod.int(),
+  "requirementId": zod.int(),
+  "requirementLabel": zod.string(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "status": zod.enum(['pending', 'accepted', 'rejected']),
+  "reviewMessage": zod.string().nullable(),
+  "uploadedAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date()
+}))
+})
+
+
+export const saveVendorApplicationDraftBodyStoreNameMin = 2;
+export const saveVendorApplicationDraftBodyStoreNameMax = 100;
+
+export const saveVendorApplicationDraftBodyDescriptionMin = 20;
+export const saveVendorApplicationDraftBodyDescriptionMax = 1000;
+
+export const saveVendorApplicationDraftBodyBusinessTypeMin = 2;
+export const saveVendorApplicationDraftBodyBusinessTypeMax = 80;
+
+export const saveVendorApplicationDraftBodyAreaMin = 2;
+export const saveVendorApplicationDraftBodyAreaMax = 100;
+
+export const saveVendorApplicationDraftBodyOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveVendorApplicationDraftBodyClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveVendorApplicationDraftBodyPrepMinutesMin = 1;
+export const saveVendorApplicationDraftBodyPrepMinutesMax = 600;
+
+export const saveVendorApplicationDraftBodyDeliveryFeeCentsMin = 0;
+export const saveVendorApplicationDraftBodyDeliveryFeeCentsMax = 10000000;
+
+export const saveVendorApplicationDraftBodyOwnerNameMax = 120;
+
+export const saveVendorApplicationDraftBodyWhatsappNumberMax = 30;
+
+export const saveVendorApplicationDraftBodyPhysicalAddressMax = 300;
+
+export const saveVendorApplicationDraftBodyServiceAreaMax = 200;
+
+export const saveVendorApplicationDraftBodyOpeningDaysMax = 7;
+
+export const saveVendorApplicationDraftBodyDeliveryRadiusKmMin = 1;
+export const saveVendorApplicationDraftBodyDeliveryRadiusKmMax = 500;
+
+
+
+export const SaveVendorApplicationDraftBody = zod.object({
+  "storeName": zod.string().min(saveVendorApplicationDraftBodyStoreNameMin).max(saveVendorApplicationDraftBodyStoreNameMax),
+  "description": zod.string().min(saveVendorApplicationDraftBodyDescriptionMin).max(saveVendorApplicationDraftBodyDescriptionMax),
+  "businessType": zod.string().min(saveVendorApplicationDraftBodyBusinessTypeMin).max(saveVendorApplicationDraftBodyBusinessTypeMax),
+  "area": zod.string().min(saveVendorApplicationDraftBodyAreaMin).max(saveVendorApplicationDraftBodyAreaMax),
+  "opensAt": zod.string().regex(saveVendorApplicationDraftBodyOpensAtRegExp),
+  "closesAt": zod.string().regex(saveVendorApplicationDraftBodyClosesAtRegExp),
+  "prepMinutes": zod.int().min(saveVendorApplicationDraftBodyPrepMinutesMin).max(saveVendorApplicationDraftBodyPrepMinutesMax),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int().min(saveVendorApplicationDraftBodyDeliveryFeeCentsMin).max(saveVendorApplicationDraftBodyDeliveryFeeCentsMax),
+  "ownerName": zod.string().max(saveVendorApplicationDraftBodyOwnerNameMax).nullish(),
+  "contactEmail": zod.email().nullish(),
+  "whatsappNumber": zod.string().max(saveVendorApplicationDraftBodyWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(saveVendorApplicationDraftBodyPhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(saveVendorApplicationDraftBodyServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(saveVendorApplicationDraftBodyOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(saveVendorApplicationDraftBodyDeliveryRadiusKmMin).max(saveVendorApplicationDraftBodyDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish()
+})
+
+export const saveVendorApplicationDraftResponseOneStoreNameMax = 100;
+
+export const saveVendorApplicationDraftResponseOneDescriptionMax = 1000;
+
+export const saveVendorApplicationDraftResponseOneBusinessTypeMax = 80;
+
+export const saveVendorApplicationDraftResponseOneAreaMax = 100;
+
+export const saveVendorApplicationDraftResponseOneOpensAtMax = 5;
+
+export const saveVendorApplicationDraftResponseOneClosesAtMax = 5;
+
+export const saveVendorApplicationDraftResponseOnePrepMinutesMin = 1;
+export const saveVendorApplicationDraftResponseOnePrepMinutesMax = 600;
+
+export const saveVendorApplicationDraftResponseOneDeliveryFeeCentsMin = 0;
+export const saveVendorApplicationDraftResponseOneDeliveryFeeCentsMax = 10000000;
+
+export const saveVendorApplicationDraftResponseOneOwnerNameMax = 120;
+
+export const saveVendorApplicationDraftResponseOneContactEmailMax = 320;
+
+export const saveVendorApplicationDraftResponseOneWhatsappNumberMax = 30;
+
+export const saveVendorApplicationDraftResponseOnePhysicalAddressMax = 300;
+
+export const saveVendorApplicationDraftResponseOneServiceAreaMax = 200;
+
+export const saveVendorApplicationDraftResponseOneOpeningDaysMax = 7;
+
+export const saveVendorApplicationDraftResponseOneDeliveryRadiusKmMin = 1;
+export const saveVendorApplicationDraftResponseOneDeliveryRadiusKmMax = 500;
+
+export const saveVendorApplicationDraftResponseOneStepMin = 1;
+export const saveVendorApplicationDraftResponseOneStepMax = 5;
+
+
+
+export const SaveVendorApplicationDraftResponse = zod.object({
+  "storeName": zod.string().max(saveVendorApplicationDraftResponseOneStoreNameMax).optional(),
+  "description": zod.string().max(saveVendorApplicationDraftResponseOneDescriptionMax).optional(),
+  "businessType": zod.string().max(saveVendorApplicationDraftResponseOneBusinessTypeMax).optional(),
+  "area": zod.string().max(saveVendorApplicationDraftResponseOneAreaMax).optional(),
+  "opensAt": zod.string().max(saveVendorApplicationDraftResponseOneOpensAtMax).optional(),
+  "closesAt": zod.string().max(saveVendorApplicationDraftResponseOneClosesAtMax).optional(),
+  "prepMinutes": zod.int().min(saveVendorApplicationDraftResponseOnePrepMinutesMin).max(saveVendorApplicationDraftResponseOnePrepMinutesMax).optional(),
+  "offersDelivery": zod.boolean().optional(),
+  "offersCollection": zod.boolean().optional(),
+  "deliveryFeeCents": zod.int().min(saveVendorApplicationDraftResponseOneDeliveryFeeCentsMin).max(saveVendorApplicationDraftResponseOneDeliveryFeeCentsMax).optional(),
+  "ownerName": zod.string().max(saveVendorApplicationDraftResponseOneOwnerNameMax).nullish(),
+  "contactEmail": zod.string().max(saveVendorApplicationDraftResponseOneContactEmailMax).nullish(),
+  "whatsappNumber": zod.string().max(saveVendorApplicationDraftResponseOneWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(saveVendorApplicationDraftResponseOnePhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(saveVendorApplicationDraftResponseOneServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(saveVendorApplicationDraftResponseOneOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(saveVendorApplicationDraftResponseOneDeliveryRadiusKmMin).max(saveVendorApplicationDraftResponseOneDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish(),
+  "step": zod.int().min(saveVendorApplicationDraftResponseOneStepMin).max(saveVendorApplicationDraftResponseOneStepMax).optional()
+}).and(zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),
+  "reviewMessage": zod.string().nullable(),
+  "termsAcceptedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const submitVendorApplicationBodyStoreNameMin = 2;
+export const submitVendorApplicationBodyStoreNameMax = 100;
+
+export const submitVendorApplicationBodyDescriptionMin = 20;
+export const submitVendorApplicationBodyDescriptionMax = 1000;
+
+export const submitVendorApplicationBodyBusinessTypeMin = 2;
+export const submitVendorApplicationBodyBusinessTypeMax = 80;
+
+export const submitVendorApplicationBodyAreaMin = 2;
+export const submitVendorApplicationBodyAreaMax = 100;
+
+export const submitVendorApplicationBodyOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const submitVendorApplicationBodyClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const submitVendorApplicationBodyPrepMinutesMin = 1;
+export const submitVendorApplicationBodyPrepMinutesMax = 600;
+
+export const submitVendorApplicationBodyDeliveryFeeCentsMin = 0;
+export const submitVendorApplicationBodyDeliveryFeeCentsMax = 10000000;
+
+export const submitVendorApplicationBodyOwnerNameMax = 120;
+
+export const submitVendorApplicationBodyWhatsappNumberMax = 30;
+
+export const submitVendorApplicationBodyPhysicalAddressMax = 300;
+
+export const submitVendorApplicationBodyServiceAreaMax = 200;
+
+export const submitVendorApplicationBodyOpeningDaysMax = 7;
+
+export const submitVendorApplicationBodyDeliveryRadiusKmMin = 1;
+export const submitVendorApplicationBodyDeliveryRadiusKmMax = 500;
+
+
+
+export const SubmitVendorApplicationBody = zod.object({
+  "storeName": zod.string().min(submitVendorApplicationBodyStoreNameMin).max(submitVendorApplicationBodyStoreNameMax),
+  "description": zod.string().min(submitVendorApplicationBodyDescriptionMin).max(submitVendorApplicationBodyDescriptionMax),
+  "businessType": zod.string().min(submitVendorApplicationBodyBusinessTypeMin).max(submitVendorApplicationBodyBusinessTypeMax),
+  "area": zod.string().min(submitVendorApplicationBodyAreaMin).max(submitVendorApplicationBodyAreaMax),
+  "opensAt": zod.string().regex(submitVendorApplicationBodyOpensAtRegExp),
+  "closesAt": zod.string().regex(submitVendorApplicationBodyClosesAtRegExp),
+  "prepMinutes": zod.int().min(submitVendorApplicationBodyPrepMinutesMin).max(submitVendorApplicationBodyPrepMinutesMax),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int().min(submitVendorApplicationBodyDeliveryFeeCentsMin).max(submitVendorApplicationBodyDeliveryFeeCentsMax),
+  "ownerName": zod.string().max(submitVendorApplicationBodyOwnerNameMax).nullish(),
+  "contactEmail": zod.email().nullish(),
+  "whatsappNumber": zod.string().max(submitVendorApplicationBodyWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(submitVendorApplicationBodyPhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(submitVendorApplicationBodyServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(submitVendorApplicationBodyOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(submitVendorApplicationBodyDeliveryRadiusKmMin).max(submitVendorApplicationBodyDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish()
+})
+
+export const submitVendorApplicationResponseOneStoreNameMin = 2;
+export const submitVendorApplicationResponseOneStoreNameMax = 100;
+
+export const submitVendorApplicationResponseOneDescriptionMin = 20;
+export const submitVendorApplicationResponseOneDescriptionMax = 1000;
+
+export const submitVendorApplicationResponseOneBusinessTypeMin = 2;
+export const submitVendorApplicationResponseOneBusinessTypeMax = 80;
+
+export const submitVendorApplicationResponseOneAreaMin = 2;
+export const submitVendorApplicationResponseOneAreaMax = 100;
+
+export const submitVendorApplicationResponseOneOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const submitVendorApplicationResponseOneClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const submitVendorApplicationResponseOnePrepMinutesMin = 1;
+export const submitVendorApplicationResponseOnePrepMinutesMax = 600;
+
+export const submitVendorApplicationResponseOneDeliveryFeeCentsMin = 0;
+export const submitVendorApplicationResponseOneDeliveryFeeCentsMax = 10000000;
+
+export const submitVendorApplicationResponseOneOwnerNameMax = 120;
+
+export const submitVendorApplicationResponseOneWhatsappNumberMax = 30;
+
+export const submitVendorApplicationResponseOnePhysicalAddressMax = 300;
+
+export const submitVendorApplicationResponseOneServiceAreaMax = 200;
+
+export const submitVendorApplicationResponseOneOpeningDaysMax = 7;
+
+export const submitVendorApplicationResponseOneDeliveryRadiusKmMin = 1;
+export const submitVendorApplicationResponseOneDeliveryRadiusKmMax = 500;
+
+
+
+export const SubmitVendorApplicationResponse = zod.object({
+  "storeName": zod.string().min(submitVendorApplicationResponseOneStoreNameMin).max(submitVendorApplicationResponseOneStoreNameMax),
+  "description": zod.string().min(submitVendorApplicationResponseOneDescriptionMin).max(submitVendorApplicationResponseOneDescriptionMax),
+  "businessType": zod.string().min(submitVendorApplicationResponseOneBusinessTypeMin).max(submitVendorApplicationResponseOneBusinessTypeMax),
+  "area": zod.string().min(submitVendorApplicationResponseOneAreaMin).max(submitVendorApplicationResponseOneAreaMax),
+  "opensAt": zod.string().regex(submitVendorApplicationResponseOneOpensAtRegExp),
+  "closesAt": zod.string().regex(submitVendorApplicationResponseOneClosesAtRegExp),
+  "prepMinutes": zod.int().min(submitVendorApplicationResponseOnePrepMinutesMin).max(submitVendorApplicationResponseOnePrepMinutesMax),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int().min(submitVendorApplicationResponseOneDeliveryFeeCentsMin).max(submitVendorApplicationResponseOneDeliveryFeeCentsMax),
+  "ownerName": zod.string().max(submitVendorApplicationResponseOneOwnerNameMax).nullish(),
+  "contactEmail": zod.email().nullish(),
+  "whatsappNumber": zod.string().max(submitVendorApplicationResponseOneWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(submitVendorApplicationResponseOnePhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(submitVendorApplicationResponseOneServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(submitVendorApplicationResponseOneOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(submitVendorApplicationResponseOneDeliveryRadiusKmMin).max(submitVendorApplicationResponseOneDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish()
+}).and(zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),
+  "reviewMessage": zod.string().nullable(),
+  "termsAcceptedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const patchVendorApplicationDraftBodyStoreNameMax = 100;
+
+export const patchVendorApplicationDraftBodyDescriptionMax = 1000;
+
+export const patchVendorApplicationDraftBodyBusinessTypeMax = 80;
+
+export const patchVendorApplicationDraftBodyAreaMax = 100;
+
+export const patchVendorApplicationDraftBodyOpensAtMax = 5;
+
+export const patchVendorApplicationDraftBodyClosesAtMax = 5;
+
+export const patchVendorApplicationDraftBodyPrepMinutesMin = 1;
+export const patchVendorApplicationDraftBodyPrepMinutesMax = 600;
+
+export const patchVendorApplicationDraftBodyDeliveryFeeCentsMin = 0;
+export const patchVendorApplicationDraftBodyDeliveryFeeCentsMax = 10000000;
+
+export const patchVendorApplicationDraftBodyOwnerNameMax = 120;
+
+export const patchVendorApplicationDraftBodyContactEmailMax = 320;
+
+export const patchVendorApplicationDraftBodyWhatsappNumberMax = 30;
+
+export const patchVendorApplicationDraftBodyPhysicalAddressMax = 300;
+
+export const patchVendorApplicationDraftBodyServiceAreaMax = 200;
+
+export const patchVendorApplicationDraftBodyOpeningDaysMax = 7;
+
+export const patchVendorApplicationDraftBodyDeliveryRadiusKmMin = 1;
+export const patchVendorApplicationDraftBodyDeliveryRadiusKmMax = 500;
+
+export const patchVendorApplicationDraftBodyStepMin = 1;
+export const patchVendorApplicationDraftBodyStepMax = 5;
+
+
+
+export const PatchVendorApplicationDraftBody = zod.object({
+  "storeName": zod.string().max(patchVendorApplicationDraftBodyStoreNameMax).optional(),
+  "description": zod.string().max(patchVendorApplicationDraftBodyDescriptionMax).optional(),
+  "businessType": zod.string().max(patchVendorApplicationDraftBodyBusinessTypeMax).optional(),
+  "area": zod.string().max(patchVendorApplicationDraftBodyAreaMax).optional(),
+  "opensAt": zod.string().max(patchVendorApplicationDraftBodyOpensAtMax).optional(),
+  "closesAt": zod.string().max(patchVendorApplicationDraftBodyClosesAtMax).optional(),
+  "prepMinutes": zod.int().min(patchVendorApplicationDraftBodyPrepMinutesMin).max(patchVendorApplicationDraftBodyPrepMinutesMax).optional(),
+  "offersDelivery": zod.boolean().optional(),
+  "offersCollection": zod.boolean().optional(),
+  "deliveryFeeCents": zod.int().min(patchVendorApplicationDraftBodyDeliveryFeeCentsMin).max(patchVendorApplicationDraftBodyDeliveryFeeCentsMax).optional(),
+  "ownerName": zod.string().max(patchVendorApplicationDraftBodyOwnerNameMax).nullish(),
+  "contactEmail": zod.string().max(patchVendorApplicationDraftBodyContactEmailMax).nullish(),
+  "whatsappNumber": zod.string().max(patchVendorApplicationDraftBodyWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(patchVendorApplicationDraftBodyPhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(patchVendorApplicationDraftBodyServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(patchVendorApplicationDraftBodyOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(patchVendorApplicationDraftBodyDeliveryRadiusKmMin).max(patchVendorApplicationDraftBodyDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish(),
+  "step": zod.int().min(patchVendorApplicationDraftBodyStepMin).max(patchVendorApplicationDraftBodyStepMax).optional()
+})
+
+export const patchVendorApplicationDraftResponseOneStoreNameMax = 100;
+
+export const patchVendorApplicationDraftResponseOneDescriptionMax = 1000;
+
+export const patchVendorApplicationDraftResponseOneBusinessTypeMax = 80;
+
+export const patchVendorApplicationDraftResponseOneAreaMax = 100;
+
+export const patchVendorApplicationDraftResponseOneOpensAtMax = 5;
+
+export const patchVendorApplicationDraftResponseOneClosesAtMax = 5;
+
+export const patchVendorApplicationDraftResponseOnePrepMinutesMin = 1;
+export const patchVendorApplicationDraftResponseOnePrepMinutesMax = 600;
+
+export const patchVendorApplicationDraftResponseOneDeliveryFeeCentsMin = 0;
+export const patchVendorApplicationDraftResponseOneDeliveryFeeCentsMax = 10000000;
+
+export const patchVendorApplicationDraftResponseOneOwnerNameMax = 120;
+
+export const patchVendorApplicationDraftResponseOneContactEmailMax = 320;
+
+export const patchVendorApplicationDraftResponseOneWhatsappNumberMax = 30;
+
+export const patchVendorApplicationDraftResponseOnePhysicalAddressMax = 300;
+
+export const patchVendorApplicationDraftResponseOneServiceAreaMax = 200;
+
+export const patchVendorApplicationDraftResponseOneOpeningDaysMax = 7;
+
+export const patchVendorApplicationDraftResponseOneDeliveryRadiusKmMin = 1;
+export const patchVendorApplicationDraftResponseOneDeliveryRadiusKmMax = 500;
+
+export const patchVendorApplicationDraftResponseOneStepMin = 1;
+export const patchVendorApplicationDraftResponseOneStepMax = 5;
+
+
+
+export const PatchVendorApplicationDraftResponse = zod.object({
+  "storeName": zod.string().max(patchVendorApplicationDraftResponseOneStoreNameMax).optional(),
+  "description": zod.string().max(patchVendorApplicationDraftResponseOneDescriptionMax).optional(),
+  "businessType": zod.string().max(patchVendorApplicationDraftResponseOneBusinessTypeMax).optional(),
+  "area": zod.string().max(patchVendorApplicationDraftResponseOneAreaMax).optional(),
+  "opensAt": zod.string().max(patchVendorApplicationDraftResponseOneOpensAtMax).optional(),
+  "closesAt": zod.string().max(patchVendorApplicationDraftResponseOneClosesAtMax).optional(),
+  "prepMinutes": zod.int().min(patchVendorApplicationDraftResponseOnePrepMinutesMin).max(patchVendorApplicationDraftResponseOnePrepMinutesMax).optional(),
+  "offersDelivery": zod.boolean().optional(),
+  "offersCollection": zod.boolean().optional(),
+  "deliveryFeeCents": zod.int().min(patchVendorApplicationDraftResponseOneDeliveryFeeCentsMin).max(patchVendorApplicationDraftResponseOneDeliveryFeeCentsMax).optional(),
+  "ownerName": zod.string().max(patchVendorApplicationDraftResponseOneOwnerNameMax).nullish(),
+  "contactEmail": zod.string().max(patchVendorApplicationDraftResponseOneContactEmailMax).nullish(),
+  "whatsappNumber": zod.string().max(patchVendorApplicationDraftResponseOneWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(patchVendorApplicationDraftResponseOnePhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(patchVendorApplicationDraftResponseOneServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(patchVendorApplicationDraftResponseOneOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(patchVendorApplicationDraftResponseOneDeliveryRadiusKmMin).max(patchVendorApplicationDraftResponseOneDeliveryRadiusKmMax).nullish(),
+  "termsAccepted": zod.boolean().nullish(),
+  "step": zod.int().min(patchVendorApplicationDraftResponseOneStepMin).max(patchVendorApplicationDraftResponseOneStepMax).optional()
+}).and(zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),
+  "reviewMessage": zod.string().nullable(),
+  "termsAcceptedAt": zod.coerce.date().nullish(),
+  "submittedAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const GetVendorOnboardingResponse = zod.object({
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "setupStatus": zod.enum(['not_started', 'in_progress', 'ready_for_activation', 'active']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "checklist": zod.object({
+  "profileComplete": zod.boolean(),
+  "menuComplete": zod.boolean(),
+  "payoutVerified": zod.boolean(),
+  "termsAccepted": zod.boolean(),
+  "missing": zod.array(zod.string())
+}),
+  "payout": zod.union([zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "provider": zod.string(),
+  "providerReference": zod.string(),
+  "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
+  "accountHolderName": zod.string(),
+  "accountHolderVerifiedAt": zod.coerce.date().nullable(),
+  "reviewMessage": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+export const MarkVendorOnboardingReadyResponse = zod.object({
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "setupStatus": zod.enum(['not_started', 'in_progress', 'ready_for_activation', 'active']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "checklist": zod.object({
+  "profileComplete": zod.boolean(),
+  "menuComplete": zod.boolean(),
+  "payoutVerified": zod.boolean(),
+  "termsAccepted": zod.boolean(),
+  "missing": zod.array(zod.string())
+}),
+  "payout": zod.union([zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "provider": zod.string(),
+  "providerReference": zod.string(),
+  "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
+  "accountHolderName": zod.string(),
+  "accountHolderVerifiedAt": zod.coerce.date().nullable(),
+  "reviewMessage": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+export const ActivateVendorStoreResponse = zod.object({
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "setupStatus": zod.enum(['not_started', 'in_progress', 'ready_for_activation', 'active']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "checklist": zod.object({
+  "profileComplete": zod.boolean(),
+  "menuComplete": zod.boolean(),
+  "payoutVerified": zod.boolean(),
+  "termsAccepted": zod.boolean(),
+  "missing": zod.array(zod.string())
+}),
+  "payout": zod.union([zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "provider": zod.string(),
+  "providerReference": zod.string(),
+  "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
+  "accountHolderName": zod.string(),
+  "accountHolderVerifiedAt": zod.coerce.date().nullable(),
+  "reviewMessage": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+export const requestVendorPayoutVerificationBodyAccountHolderNameMin = 2;
+export const requestVendorPayoutVerificationBodyAccountHolderNameMax = 120;
+
+
+
+export const RequestVendorPayoutVerificationBody = zod.object({
+  "accountHolderName": zod.string().min(requestVendorPayoutVerificationBodyAccountHolderNameMin).max(requestVendorPayoutVerificationBodyAccountHolderNameMax)
+})
+
+export const RequestVendorPayoutVerificationResponse = zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "provider": zod.string(),
+  "providerReference": zod.string(),
+  "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
+  "accountHolderName": zod.string(),
+  "accountHolderVerifiedAt": zod.coerce.date().nullable(),
+  "reviewMessage": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const ListAdminVendorOnboardingResponseItem = zod.object({
+  "applicationId": zod.int().nullable(),
+  "storeId": zod.int().nullable(),
+  "storeName": zod.string(),
+  "applicantName": zod.string().nullable(),
+  "applicantEmail": zod.string(),
+  "applicationStatus": zod.union([zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),zod.null()]),
+  "setupStatus": zod.union([zod.enum(['not_started', 'in_progress', 'ready_for_activation', 'active']),zod.null()]),
+  "payoutStatus": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
+  "missingDocuments": zod.array(zod.string()),
+  "checklist": zod.union([zod.object({
+  "profileComplete": zod.boolean(),
+  "menuComplete": zod.boolean(),
+  "payoutVerified": zod.boolean(),
+  "termsAccepted": zod.boolean(),
+  "missing": zod.array(zod.string())
+}),zod.null()])
+})
+export const ListAdminVendorOnboardingResponse = zod.array(ListAdminVendorOnboardingResponseItem)
+
+
+export const ReviewVendorPayoutParams = zod.object({
+  "storeId": zod.coerce.number().int()
+})
+
+export const reviewVendorPayoutBodyReviewMessageMax = 1000;
+
+
+
+export const ReviewVendorPayoutBody = zod.object({
+  "status": zod.enum(['verified', 'action_required']),
+  "reviewMessage": zod.string().max(reviewVendorPayoutBodyReviewMessageMax).nullable()
+})
+
+export const ReviewVendorPayoutResponse = zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "provider": zod.string(),
+  "providerReference": zod.string(),
+  "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
+  "accountHolderName": zod.string(),
+  "accountHolderVerifiedAt": zod.coerce.date().nullable(),
+  "reviewMessage": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const getVendorStoreResponseOneNameMin = 2;
+export const getVendorStoreResponseOneNameMax = 100;
+
+export const getVendorStoreResponseOneDescriptionMin = 20;
+export const getVendorStoreResponseOneDescriptionMax = 1000;
+
+export const getVendorStoreResponseOneBusinessTypeMin = 2;
+export const getVendorStoreResponseOneBusinessTypeMax = 80;
+
+export const getVendorStoreResponseOneAreaMin = 2;
+export const getVendorStoreResponseOneAreaMax = 100;
+
+export const getVendorStoreResponseOneOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getVendorStoreResponseOneClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getVendorStoreResponseOnePrepMinutesMin = 1;
+export const getVendorStoreResponseOnePrepMinutesMax = 600;
+
+export const getVendorStoreResponseOneDeliveryFeeCentsMin = 0;
+export const getVendorStoreResponseOneDeliveryFeeCentsMax = 10000000;
+
+export const getVendorStoreResponseOneOwnerNameMax = 120;
+
+export const getVendorStoreResponseOneWhatsappNumberMax = 30;
+
+export const getVendorStoreResponseOnePhysicalAddressMax = 300;
+
+export const getVendorStoreResponseOneServiceAreaMax = 200;
+
+export const getVendorStoreResponseOneOpeningDaysMax = 7;
+
+export const getVendorStoreResponseOneDeliveryRadiusKmMin = 1;
+export const getVendorStoreResponseOneDeliveryRadiusKmMax = 500;
+
+
+
+export const GetVendorStoreResponse = zod.object({
+  "name": zod.string().min(getVendorStoreResponseOneNameMin).max(getVendorStoreResponseOneNameMax),
+  "description": zod.string().min(getVendorStoreResponseOneDescriptionMin).max(getVendorStoreResponseOneDescriptionMax),
+  "businessType": zod.string().min(getVendorStoreResponseOneBusinessTypeMin).max(getVendorStoreResponseOneBusinessTypeMax),
+  "area": zod.string().min(getVendorStoreResponseOneAreaMin).max(getVendorStoreResponseOneAreaMax),
+  "opensAt": zod.string().regex(getVendorStoreResponseOneOpensAtRegExp),
+  "closesAt": zod.string().regex(getVendorStoreResponseOneClosesAtRegExp),
+  "prepMinutes": zod.int().min(getVendorStoreResponseOnePrepMinutesMin).max(getVendorStoreResponseOnePrepMinutesMax),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int().min(getVendorStoreResponseOneDeliveryFeeCentsMin).max(getVendorStoreResponseOneDeliveryFeeCentsMax),
+  "ownerName": zod.string().max(getVendorStoreResponseOneOwnerNameMax).nullish(),
+  "contactEmail": zod.email().nullish(),
+  "whatsappNumber": zod.string().max(getVendorStoreResponseOneWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(getVendorStoreResponseOnePhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(getVendorStoreResponseOneServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(getVendorStoreResponseOneOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(getVendorStoreResponseOneDeliveryRadiusKmMin).max(getVendorStoreResponseOneDeliveryRadiusKmMax).nullish()
+}).and(zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "setupStatus": zod.enum(['not_started', 'in_progress', 'ready_for_activation', 'active']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "status": zod.string()
+}))
+
+
+export const updateVendorStoreBodyNameMin = 2;
+export const updateVendorStoreBodyNameMax = 100;
+
+export const updateVendorStoreBodyDescriptionMin = 20;
+export const updateVendorStoreBodyDescriptionMax = 1000;
+
+export const updateVendorStoreBodyBusinessTypeMin = 2;
+export const updateVendorStoreBodyBusinessTypeMax = 80;
+
+export const updateVendorStoreBodyAreaMin = 2;
+export const updateVendorStoreBodyAreaMax = 100;
+
+export const updateVendorStoreBodyOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateVendorStoreBodyClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateVendorStoreBodyPrepMinutesMin = 1;
+export const updateVendorStoreBodyPrepMinutesMax = 600;
+
+export const updateVendorStoreBodyDeliveryFeeCentsMin = 0;
+export const updateVendorStoreBodyDeliveryFeeCentsMax = 10000000;
+
+export const updateVendorStoreBodyOwnerNameMax = 120;
+
+export const updateVendorStoreBodyWhatsappNumberMax = 30;
+
+export const updateVendorStoreBodyPhysicalAddressMax = 300;
+
+export const updateVendorStoreBodyServiceAreaMax = 200;
+
+export const updateVendorStoreBodyOpeningDaysMax = 7;
+
+export const updateVendorStoreBodyDeliveryRadiusKmMin = 1;
+export const updateVendorStoreBodyDeliveryRadiusKmMax = 500;
+
+
+
+export const UpdateVendorStoreBody = zod.object({
+  "name": zod.string().min(updateVendorStoreBodyNameMin).max(updateVendorStoreBodyNameMax),
+  "description": zod.string().min(updateVendorStoreBodyDescriptionMin).max(updateVendorStoreBodyDescriptionMax),
+  "businessType": zod.string().min(updateVendorStoreBodyBusinessTypeMin).max(updateVendorStoreBodyBusinessTypeMax),
+  "area": zod.string().min(updateVendorStoreBodyAreaMin).max(updateVendorStoreBodyAreaMax),
+  "opensAt": zod.string().regex(updateVendorStoreBodyOpensAtRegExp),
+  "closesAt": zod.string().regex(updateVendorStoreBodyClosesAtRegExp),
+  "prepMinutes": zod.int().min(updateVendorStoreBodyPrepMinutesMin).max(updateVendorStoreBodyPrepMinutesMax),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int().min(updateVendorStoreBodyDeliveryFeeCentsMin).max(updateVendorStoreBodyDeliveryFeeCentsMax),
+  "ownerName": zod.string().max(updateVendorStoreBodyOwnerNameMax).nullish(),
+  "contactEmail": zod.email().nullish(),
+  "whatsappNumber": zod.string().max(updateVendorStoreBodyWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(updateVendorStoreBodyPhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(updateVendorStoreBodyServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(updateVendorStoreBodyOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(updateVendorStoreBodyDeliveryRadiusKmMin).max(updateVendorStoreBodyDeliveryRadiusKmMax).nullish()
+})
+
+export const updateVendorStoreResponseOneNameMin = 2;
+export const updateVendorStoreResponseOneNameMax = 100;
+
+export const updateVendorStoreResponseOneDescriptionMin = 20;
+export const updateVendorStoreResponseOneDescriptionMax = 1000;
+
+export const updateVendorStoreResponseOneBusinessTypeMin = 2;
+export const updateVendorStoreResponseOneBusinessTypeMax = 80;
+
+export const updateVendorStoreResponseOneAreaMin = 2;
+export const updateVendorStoreResponseOneAreaMax = 100;
+
+export const updateVendorStoreResponseOneOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateVendorStoreResponseOneClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateVendorStoreResponseOnePrepMinutesMin = 1;
+export const updateVendorStoreResponseOnePrepMinutesMax = 600;
+
+export const updateVendorStoreResponseOneDeliveryFeeCentsMin = 0;
+export const updateVendorStoreResponseOneDeliveryFeeCentsMax = 10000000;
+
+export const updateVendorStoreResponseOneOwnerNameMax = 120;
+
+export const updateVendorStoreResponseOneWhatsappNumberMax = 30;
+
+export const updateVendorStoreResponseOnePhysicalAddressMax = 300;
+
+export const updateVendorStoreResponseOneServiceAreaMax = 200;
+
+export const updateVendorStoreResponseOneOpeningDaysMax = 7;
+
+export const updateVendorStoreResponseOneDeliveryRadiusKmMin = 1;
+export const updateVendorStoreResponseOneDeliveryRadiusKmMax = 500;
+
+
+
+export const UpdateVendorStoreResponse = zod.object({
+  "name": zod.string().min(updateVendorStoreResponseOneNameMin).max(updateVendorStoreResponseOneNameMax),
+  "description": zod.string().min(updateVendorStoreResponseOneDescriptionMin).max(updateVendorStoreResponseOneDescriptionMax),
+  "businessType": zod.string().min(updateVendorStoreResponseOneBusinessTypeMin).max(updateVendorStoreResponseOneBusinessTypeMax),
+  "area": zod.string().min(updateVendorStoreResponseOneAreaMin).max(updateVendorStoreResponseOneAreaMax),
+  "opensAt": zod.string().regex(updateVendorStoreResponseOneOpensAtRegExp),
+  "closesAt": zod.string().regex(updateVendorStoreResponseOneClosesAtRegExp),
+  "prepMinutes": zod.int().min(updateVendorStoreResponseOnePrepMinutesMin).max(updateVendorStoreResponseOnePrepMinutesMax),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int().min(updateVendorStoreResponseOneDeliveryFeeCentsMin).max(updateVendorStoreResponseOneDeliveryFeeCentsMax),
+  "ownerName": zod.string().max(updateVendorStoreResponseOneOwnerNameMax).nullish(),
+  "contactEmail": zod.email().nullish(),
+  "whatsappNumber": zod.string().max(updateVendorStoreResponseOneWhatsappNumberMax).nullish(),
+  "physicalAddress": zod.string().max(updateVendorStoreResponseOnePhysicalAddressMax).nullish(),
+  "serviceArea": zod.string().max(updateVendorStoreResponseOneServiceAreaMax).nullish(),
+  "openingDays": zod.array(zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])).max(updateVendorStoreResponseOneOpeningDaysMax).nullish(),
+  "deliveryRadiusKm": zod.int().min(updateVendorStoreResponseOneDeliveryRadiusKmMin).max(updateVendorStoreResponseOneDeliveryRadiusKmMax).nullish()
+}).and(zod.object({
+  "id": zod.int(),
+  "slug": zod.string(),
+  "logoUrl": zod.string().nullable(),
+  "coverUrl": zod.string().nullable(),
+  "setupStatus": zod.enum(['not_started', 'in_progress', 'ready_for_activation', 'active']),
+  "activatedAt": zod.coerce.date().nullable(),
+  "status": zod.string()
+}))
 
 
 export const getVendorMenuResponseProductsItemOneNameMin = 1;

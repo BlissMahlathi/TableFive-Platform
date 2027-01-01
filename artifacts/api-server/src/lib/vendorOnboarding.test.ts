@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { VendorApplicationInput } from "@workspace/api-zod";
+import {
+  applicationForResponse, buildOnboardingChecklist, normalizeVendorApplicationSubmission,
+  type ApplicationRow, type PayoutRow, type StoreRow,
+} from "./vendorOnboardingPolicy";
+
+const valid: VendorApplicationInput = {
+  storeName: "  Bliss Kitchen  ",
+  description: "Fresh South African food made in our home kitchen.",
+  businessType: "Home kitchen",
+  area: "Braamfontein",
+  opensAt: "09:00",
+  closesAt: "17:00",
+  prepMinutes: 25,
+  offersDelivery: true,
+  offersCollection: true,
+  deliveryFeeCents: 2500,
+  ownerName: "  Bliss  ",
+  contactEmail: "bliss@example.com",
+  whatsappNumber: "+27821234567",
+  physicalAddress: "12 Example Street, Johannesburg",
+  serviceArea: "Braamfontein and surrounds",
+  openingDays: ["Monday", "Friday"],
+  deliveryRadiusKm: 10,
+  termsAccepted: true,
+};
+
+test("validates and normalizes the complete vendor submission", () => {
+  const result = normalizeVendorApplicationSubmission(valid);
+  assert.notEqual(typeof result, "string");
+  if (typeof result === "string") return;
+  assert.equal(result.storeName, "Bliss Kitchen");
+  assert.equal(result.ownerName, "Bliss");
+  assert.equal(result.termsAccepted, true);
+});
+
+test("requires terms, contact details, opening days, and delivery radius at submission", () => {
+  assert.equal(normalizeVendorApplicationSubmission({ ...valid, termsAccepted: false }), "Accept the vendor terms before submitting");
+  assert.equal(normalizeVendorApplicationSubmission({ ...valid, whatsappNumber: "082" }), "Enter WhatsApp number in international format, for example +27821234567");
+  assert.equal(normalizeVendorApplicationSubmission({ ...valid, openingDays: [] }), "Choose at least one opening day");
+  assert.equal(normalizeVendorApplicationSubmission({ ...valid, deliveryRadiusKm: null }), "Enter a delivery radius between 1 and 500 km");
+});
+
+test("merges partial drafts without exposing the raw draft JSON", () => {
+  const row = {
+    id: 1,
+    storeName: "",
+    description: "",
+    businessType: "",
+    area: "",
+    opensAt: "09:00",
+    closesAt: "17:00",
+    prepMinutes: 20,
+    offersDelivery: false,
+    offersCollection: true,
+    deliveryFeeCents: 0,
+    ownerName: null,
+    contactEmail: null,
+    whatsappNumber: null,
+    physicalAddress: null,
+    serviceArea: null,
+    openingDays: null,
+    deliveryRadiusKm: null,
+    termsAcceptedAt: null,
+    draftData: { storeName: "Bliss Kitchen", ownerName: "Bliss", step: 2 },
+  } as unknown as ApplicationRow;
+  const result = applicationForResponse(row);
+  assert.equal(result.storeName, "Bliss Kitchen");
+  assert.equal(result.ownerName, "Bliss");
+  assert.equal((result as typeof result & { step?: number }).step, 2);
+  assert.equal("draftData" in result, false);
+});
+
+test("builds a complete readiness checklist only when every requirement is met", () => {
+  const store = {
+    id: 1,
+    ownerUserId: "user-id",
+    name: "Bliss Kitchen",
+    description: valid.description,
+    businessType: valid.businessType,
+    area: valid.area,
+    opensAt: valid.opensAt,
+    closesAt: valid.closesAt,
+    offersDelivery: true,
+    offersCollection: true,
+    deliveryRadiusKm: 10,
+    setupStatus: "in_progress",
+    ownerName: "Bliss",
+    contactEmail: valid.contactEmail,
+    whatsappNumber: valid.whatsappNumber,
+    physicalAddress: valid.physicalAddress,
+    openingDays: ["Monday"],
+  } as StoreRow;
+  const application = { termsAcceptedAt: new Date() } as ApplicationRow;
+  const payout = { status: "verified" } as PayoutRow;
+  const complete = buildOnboardingChecklist(store, application, [{ isPublished: true, isAvailable: true }], payout);
+  assert.deepEqual(complete.missing, []);
+  const incomplete = buildOnboardingChecklist(store, application, [], undefined);
+  assert.deepEqual(incomplete.missing, ["Publish at least one available dish", "Complete payout verification"]);
+});

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
@@ -10,15 +10,22 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { assetUrl } from "@/lib/format";
 import { useTitle } from "@/hooks/use-session";
-import AccountPage from "@/pages/account";
-import AdminPage from "@/pages/admin";
-import ExplorePage from "@/pages/explore";
-import HomePage from "@/pages/home";
-import NotFound from "@/pages/not-found";
-import ProductPage from "@/pages/product";
-import VendorInfoPage from "@/pages/vendor-info";
-import VendorMenuPage from "@/pages/vendor-menu";
-import VendorStorefrontPage from "@/pages/vendor-storefront";
+
+const AccountPage = lazy(() => import("@/pages/account"));
+const AdminPage = lazy(() => import("@/pages/admin"));
+const CartPage = lazy(() => import("@/pages/cart"));
+const CheckoutPage = lazy(() => import("@/pages/checkout"));
+const GroupCartPage = lazy(() => import("@/pages/group-cart"));
+const ExplorePage = lazy(() => import("@/pages/explore"));
+const HomePage = lazy(() => import("@/pages/home"));
+const NotFound = lazy(() => import("@/pages/not-found"));
+const OrdersPage = lazy(() => import("@/pages/orders"));
+const OrderTicketPage = lazy(() => import("@/pages/order-ticket"));
+const ProductPage = lazy(() => import("@/pages/product"));
+const VendorInfoPage = lazy(() => import("@/pages/vendor-info"));
+const VendorOnboardingPage = lazy(() => import("@/pages/vendor-onboarding"));
+const VendorMenuPage = lazy(() => import("@/pages/vendor-menu"));
+const VendorStorefrontPage = lazy(() => import("@/pages/vendor-storefront"));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -152,6 +159,10 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
 }
 
+function PageLoading() {
+  return <main className="shell pt-10" role="status" aria-label="Loading page"><div className="h-12 w-56 animate-pulse rounded-xl bg-secondary" /><div className="mt-8 h-64 animate-pulse rounded-3xl bg-secondary" /></main>;
+}
+
 function ClerkProviderWithRoutes() {
   const [, setLocation] = useLocation();
 
@@ -174,19 +185,27 @@ function ClerkProviderWithRoutes() {
         <TooltipProvider>
           <Layout>
             <RoutedErrorBoundary>
-              <Switch>
-                <Route path="/" component={HomePage} />
-                <Route path="/explore" component={ExplorePage} />
-                <Route path="/vendors/:slug" component={VendorStorefrontPage} />
-                <Route path="/products/:id" component={ProductPage} />
-                <Route path="/sign-in/*?" component={SignInPage} />
-                <Route path="/sign-up/*?" component={SignUpPage} />
-                <Route path="/account" component={AccountPage} />
-                <Route path="/vendor" component={VendorInfoPage} />
-                <Route path="/vendor/menu" component={VendorMenuPage} />
-                <Route path="/admin" component={AdminPage} />
-                <Route component={NotFound} />
-              </Switch>
+              <Suspense fallback={<PageLoading />}>
+                <Switch>
+                  <Route path="/" component={HomePage} />
+                  <Route path="/explore" component={ExplorePage} />
+                  <Route path="/vendors/:slug" component={VendorStorefrontPage} />
+                  <Route path="/products/:id" component={ProductPage} />
+                  <Route path="/sign-in/*?" component={SignInPage} />
+                  <Route path="/sign-up/*?" component={SignUpPage} />
+                  <Route path="/account" component={AccountPage} />
+                  <Route path="/cart" component={CartPage} />
+                  <Route path="/checkout" component={CheckoutPage} />
+                  <Route path="/group-cart" component={GroupCartPage} />
+                  <Route path="/orders/:id" component={OrderTicketPage} />
+                  <Route path="/orders" component={OrdersPage} />
+                  <Route path="/vendor" component={VendorInfoPage} />
+                  <Route path="/vendor/onboarding" component={VendorOnboardingPage} />
+                  <Route path="/vendor/menu" component={VendorMenuPage} />
+                  <Route path="/admin" component={AdminPage} />
+                  <Route component={NotFound} />
+                </Switch>
+              </Suspense>
             </RoutedErrorBoundary>
           </Layout>
           <Toaster />

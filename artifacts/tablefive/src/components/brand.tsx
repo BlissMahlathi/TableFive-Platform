@@ -34,15 +34,15 @@ export function Logo({ className }: { className?: string }) {
       aria-label="TableFive home"
       data-testid="link-home-logo"
     >
-      <img src={assetUrl("/logo-mark.png")} alt="" width={36} height={44} className="h-11 w-auto mix-blend-multiply" />
-      <Wordmark className="text-2xl" />
+      <img src={assetUrl("/logo-mark.png")} alt="" width={36} height={44} className="h-10 w-auto mix-blend-multiply sm:h-11" />
+      <Wordmark className="text-xl sm:text-2xl" />
     </Link>
   );
 }
 
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cn("font-display font-bold tracking-tight", className)}>
+    <span className={cn("whitespace-nowrap font-display font-bold tracking-tight", className)}>
       Table<span className="text-tangerine">Five</span>
     </span>
   );

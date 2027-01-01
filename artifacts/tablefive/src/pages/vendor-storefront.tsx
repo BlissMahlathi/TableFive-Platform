@@ -190,7 +190,68 @@ function Storefront({ slug }: { slug: string }) {
   );
 }
 
+import { useQuery } from "@tanstack/react-query";
+import { Star } from "lucide-react";
+import { formatDate } from "@/lib/format";
+
+type StoreReviewsResponse = {
+  averageRating: number | null;
+  count: number;
+  reviews: Array<{
+    id: number;
+    rating: number;
+    comment: string | null;
+    createdAt: string;
+    customerName: string | null;
+  }>;
+};
+
+function StoreReviews({ slug }: { slug: string }) {
+  const reviews = useQuery({
+    queryKey: ["store-reviews", slug],
+    queryFn: async (): Promise<StoreReviewsResponse> => {
+      const response = await fetch(`/api/stores/${encodeURIComponent(slug)}/reviews`);
+      if (!response.ok) return { averageRating: null, count: 0, reviews: [] };
+      return response.json() as Promise<StoreReviewsResponse>;
+    },
+  });
+
+  if (!reviews.data || reviews.data.count === 0) return null;
+
+  return (
+    <section className="shell mt-14 border-t border-border pt-10" aria-labelledby="store-reviews-heading">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="store-reviews-heading" className="text-3xl font-bold tracking-tight">Customer reviews</h2>
+        <p className="inline-flex items-center gap-1.5 font-display text-lg font-bold">
+          <Star className="size-5 fill-saffron text-saffron" aria-hidden="true" />
+          {reviews.data.averageRating} ({reviews.data.count})
+        </p>
+      </div>
+      <ul className="mt-6 grid gap-4 md:grid-cols-2">
+        {reviews.data.reviews.map((review) => (
+          <li key={review.id} className="rounded-2xl border border-border bg-card p-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold">{review.customerName || "TableFive customer"}</p>
+              <span className="inline-flex items-center gap-1 text-sm font-semibold">
+                <Star className="size-4 fill-saffron text-saffron" aria-hidden="true" />
+                {review.rating}/5
+              </span>
+            </div>
+            {review.comment ? <p className="mt-2 text-sm text-muted-foreground">{review.comment}</p> : null}
+            <p className="mt-2 text-xs text-muted-foreground">{formatDate(review.createdAt, true)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function VendorStorefrontPage() {
   const { slug = "" } = useParams<{ slug: string }>();
-  return <Storefront key={slug} slug={slug} />;
+  return (
+    <>
+      <Storefront key={slug} slug={slug} />
+      <StoreReviews slug={slug} />
+    </>
+  );
 }

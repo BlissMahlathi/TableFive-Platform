@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { House, Search, Store, UserRound } from "lucide-react";
+import { House, Search, ShoppingBag, Store, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/hooks/use-session";
+import { useCart } from "@/lib/cart";
 import { Logo, Wordmark } from "@/components/brand";
+import { NotificationsBell } from "@/components/notifications-bell";
 
 function useIsActive() {
   const [location] = useLocation();
@@ -13,6 +15,8 @@ function useIsActive() {
 function Header() {
   const isActive = useIsActive();
   const { isLoaded, isSignedIn, me } = useSession();
+  const cart = useCart();
+  const cartCount = cart.data?.itemCount ?? 0;
   const nav = [
     { href: "/explore", label: "Explore food" },
     { href: "/vendor", label: "For food businesses" },
@@ -20,8 +24,8 @@ function Header() {
   ];
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background">
-      <div className="shell flex h-16 items-center gap-8 md:h-[4.5rem]">
-        <Logo />
+      <div className="shell flex h-16 items-center gap-3 md:h-18 md:gap-8">
+        <Logo className="shrink-0" />
         <nav aria-label="Main" className="ml-auto hidden items-center gap-7 md:flex">
           {nav.map((n) => (
             <Link
@@ -38,15 +42,32 @@ function Header() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex min-w-24 items-center justify-end gap-2 md:ml-0">
+        <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-1.5 sm:gap-2 md:ml-0">
           {!isLoaded ? null : isSignedIn ? (
-            <Link
-              href="/account"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-4 font-semibold"
-              data-testid="link-account"
-            >
-              <UserRound className="size-4" aria-hidden="true" /> Account
-            </Link>
+            <>
+              <NotificationsBell />
+              <Link
+                href="/cart"
+                aria-label={`Cart with ${cartCount} items`}
+                className="relative inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-3.5 font-semibold"
+                data-testid="link-cart"
+              >
+                <ShoppingBag className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Cart</span>
+                {cartCount > 0 ? (
+                  <span className="grid min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground" data-testid="badge-cart-count">
+                    {cartCount}
+                  </span>
+                ) : null}
+              </Link>
+              <Link
+                href="/account"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-3 font-semibold sm:px-4"
+                data-testid="link-account"
+              >
+                <UserRound className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Account</span>
+              </Link>
+            </>
           ) : (
             <>
               <Link href="/sign-in" className="hidden min-h-11 items-center px-3 font-semibold sm:inline-flex" data-testid="link-sign-in">
@@ -132,7 +153,7 @@ export function Layout({ children }: { children: ReactNode }) {
   if (/^\/sign-(in|up)/.test(location)) return <>{children}</>;
   const isProduct = location.startsWith("/products/");
   return (
-    <div className="flex min-h-[100dvh] flex-col">
+    <div className="flex min-h-mvh flex-col">
       <a href="#main" className="sr-only z-50 rounded-full bg-ink px-5 py-3 text-background focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to content
       </a>

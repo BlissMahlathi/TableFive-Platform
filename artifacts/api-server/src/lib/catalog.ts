@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNull, or, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { categoriesTable, db, productsTable, storesTable } from "@workspace/db";
+import { vendorCanSell } from "./vendorPayoutPolicy";
 
 function isOpenNow(opensAt: string, closesAt: string): boolean {
   const now = new Intl.DateTimeFormat("en-GB", {
@@ -9,11 +10,12 @@ function isOpenNow(opensAt: string, closesAt: string): boolean {
   return opensAt <= closesAt ? now >= opensAt && now < closesAt : now >= opensAt || now < closesAt;
 }
 
-/** Only approved stores are ever visible to the public. */
+/** Only approved, activated, payout-verified stores are ever visible. */
 export async function publicVendors() {
-  const stores = await db.select().from(storesTable)
-    .where(eq(storesTable.status, "approved"))
-    .orderBy(desc(storesTable.createdAt), asc(storesTable.name));
+  const stores = (await db.select().from(storesTable)
+    .where(and(eq(storesTable.status, "approved"), eq(storesTable.setupStatus, "active")))
+    .orderBy(desc(storesTable.createdAt), asc(storesTable.name)))
+    .filter(vendorCanSell);
   const products = await publicProducts();
   return stores.map((s) => ({
     ...s,
@@ -43,7 +45,9 @@ export async function publicProducts(...filters: SQL[]) {
     .innerJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
     .leftJoin(parent, eq(categoriesTable.parentId, parent.id))
     .where(and(
-      eq(storesTable.status, "approved"), eq(productsTable.isPublished, true),
+      eq(storesTable.status, "approved"), eq(storesTable.setupStatus, "active"),
+      eq(storesTable.payoutVerified, true), eq(storesTable.onboardingStatus, "active"),
+      eq(productsTable.isPublished, true),
       eq(categoriesTable.isActive, true), or(isNull(parent.id), eq(parent.isActive, true)),
       ...filters,
     ))

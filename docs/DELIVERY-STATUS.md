@@ -1,0 +1,47 @@
+# TableFive delivery status
+
+This tracks the supplied master requirements against the current repository. “Partial” means the core exists but one or more named requirements remain incomplete. A phase is not complete until its workflows and permissions are verified end to end.
+
+## Phase 1 — Foundation
+
+**Partial.** pnpm workspace, PostgreSQL schema, Clerk sign-in, server-side role checks, first-admin bootstrap, API contract/code generation, design system, marketplace routes and admin overview exist. Local and production environment setup, database migrations, account lifecycle, rate limiting, security headers, recovery/backup, and end-to-end workflow coverage remain.
+
+## Phase 2 — Vendor onboarding
+
+**In progress.** Customers can resume server-saved guided drafts, submit business/contact/location/operations details, accept vendor terms, upload verification documents for admin-configured requirements (stored privately in Cloudflare R2), view review status and notes, and resubmit after `info_required` or `rejected`. Admins can configure document requirements/retention, inspect/review/download uploaded documents, request information, decline, or approve; approval creates a store in setup and grants vendor access in one transaction. Approved vendors can complete their menu and operational profile, request payout verification, mark setup ready, and activate the store after server-side readiness checks. Admins have a combined missing-document and incomplete-setup queue with payout review actions. Existing approved stores are backfilled as active by migration `0002`. Missing: live provider-hosted payout onboarding, notification delivery, and end-to-end workflow coverage.
+
+## Phase 3 — Food management
+
+**Partial.** Vendors can manage their own categories (one level of subcategories), dishes, WebP-processed photos (R2), store logo, cover photograph, full store profile/operating hours/fulfilment settings, modifier groups/options, and availability after approval. Admins can manage global categories and moderate product visibility. Missing: stock tracking and deeper nested categories.
+
+## Phase 4 — Customer storefront
+
+**Partial.** Home, search/filter, vendor storefront, product detail, dynamic modifier totals, special instructions, persistent multi-vendor shopping cart (grouped by vendor), accounts and responsive layouts exist. Missing: location selection, favourites/recommendations, inline edit of existing cart customisations, full cost transparency (service/discount totals at checkout) and customer/vendor contact paths.
+
+## Phase 5 — Orders and payments
+
+**In progress.** Multi-vendor checkout (`POST /api/checkout`) creates one parent checkout and separate vendor orders with immutable item/modifier snapshots and timestamped status history. Customer order tracking (`/orders`), vendor order queue with validated lifecycle transitions, admin global order monitoring, and an idempotent Paystack HMAC-SHA512 webhook handler are implemented. Missing: live Paystack transaction initiation (`PAYSTACK_SECRET_KEY`), refund initiation, and delivery partner assignment.
+
+## Phase 6 — Administration
+
+**Partial.** Admin overview, user role management, vendor application review, payout review, onboarding readiness queue, store suspension/reactivation, and audit log exist. Missing: global category/product moderation, order operations, financial reports, delivery monitoring, configuration and export tools.
+
+## Phase 7 — Advanced functionality
+
+**In progress.** Post-purchase reviews (one per delivered/completed order, admin moderation) and in-app notifications API exist. Missing: review/notification UI, promotions, email/push delivery, analytics, and scalable DB-side search.
+
+## Phase 8 — Mobile
+
+**Not started.** The API-first structure is present, but a customer-only Android/iOS client and mobile auth/workflow verification remain.
+
+## Phase 9 — Production readiness
+
+**In progress.** Security headers, API rate limiting, 31 unit tests, and [`docs/COMPLIANCE-AND-LAUNCH.md`](COMPLIANCE-AND-LAUNCH.md) are in place. Missing: E2E workflow tests, verified live payment callbacks, backups and restore drills, and formal legal compliance review.
+
+## Current security decisions
+
+- Vendor menu access is scoped on the server to the signed-in owner’s approved store.
+- Vendor applications are private to their applicant and administrators until approval.
+- Approval and role provisioning are atomic and audited.
+- Verification document uploads are gated by admin-configured requirements and retention periods. Files are stored privately in Cloudflare R2, validated by magic bytes, streamed only through authenticated applicant/admin routes with `private, no-store` headers, and cleaned up via the `purge-expired-documents` script.
+- Do not claim POPIA or other legal compliance from implementation alone. Legal and operational review is still required.

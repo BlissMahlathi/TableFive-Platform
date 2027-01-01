@@ -10,8 +10,9 @@ import {
 } from "@workspace/api-client-react";
 import { Photo, Price, SampleNote } from "@/components/food";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
-import { effectivePrice, errorStatus, formatRand, sentence } from "@/lib/format";
-import { useTitle } from "@/hooks/use-session";
+import { effectivePrice, errorMessage, errorStatus, formatRand, sentence } from "@/lib/format";
+import { useAddToCart } from "@/lib/cart";
+import { useSession, useTitle } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 
 type Picks = Record<number, number[]>;
@@ -133,16 +134,33 @@ function Group({ group: g, picked, onChange }: { group: ModifierGroup; picked: n
 
 function Builder({ detail }: { detail: ProductDetail }) {
   const { product: p, ingredients, allergens, portionInfo, modifierGroups, images } = detail;
+  const { isSignedIn } = useSession();
+  const addToCart = useAddToCart();
   const photos = [p.imageUrl, ...images].filter((url): url is string => !!url);
   const [photo, setPhoto] = useState(0);
   const [picks, setPicks] = useState<Picks>(() => defaultPicks(modifierGroups));
   const [quantity, setQuantity] = useState(1);
+  const [instructions, setInstructions] = useState("");
+  const [added, setAdded] = useState(false);
 
+  const selectedOptionIds = modifierGroups.flatMap((g) => picks[g.id] ?? []);
   const extras = modifierGroups
     .flatMap((g) => g.options.filter((o) => picks[g.id]?.includes(o.id)))
     .reduce((sum, o) => sum + o.priceDeltaCents, 0);
   const total = (effectivePrice(p) + extras) * quantity;
   const missing = modifierGroups.filter((g) => (picks[g.id]?.length ?? 0) < g.minSelect);
+
+  const handleAddToCart = () => {
+    if (missing.length) {
+      jump(missing[0]!.id);
+      return;
+    }
+    setAdded(false);
+    addToCart.mutate(
+      { productId: p.id, quantity, modifierOptionIds: selectedOptionIds, instructions: instructions.trim() || null },
+      { onSuccess: () => setAdded(true) },
+    );
+  };
 
   const jump = (id: number) => {
     const el = document.getElementById(`group-${id}`);
@@ -234,6 +252,23 @@ function Builder({ detail }: { detail: ProductDetail }) {
           </dl>
         </section>
 
+        <section className="mt-8 border-t border-border pt-6" aria-labelledby="special-instructions-label">
+          <label htmlFor="special-instructions" id="special-instructions-label" className="block font-display text-xl font-bold">
+            Special instructions
+          </label>
+          <p className="mt-1 text-sm text-muted-foreground">Optional preparation notes for the kitchen (max 500 characters).</p>
+          <textarea
+            id="special-instructions"
+            maxLength={500}
+            rows={2}
+            value={instructions}
+            onChange={(e) => { setInstructions(e.target.value); setAdded(false); }}
+            placeholder="e.g. No onions, sauce on the side"
+            className="mt-3 w-full rounded-2xl border border-input bg-card px-4 py-3 text-base"
+            data-testid="input-special-instructions"
+          />
+        </section>
+
         <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-card px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:sticky lg:bottom-4 lg:mt-10 lg:rounded-[1.75rem] lg:border-2 lg:p-4" role="region" aria-label="Your meal">
           {missing.length ? (
             <p className="mb-2 flex flex-wrap items-center gap-x-2 text-sm" data-testid="status-missing-selections">
@@ -266,9 +301,40 @@ function Builder({ detail }: { detail: ProductDetail }) {
               </p>
             </div>
           </div>
-          <button type="button" disabled className="mt-3 min-h-12 w-full cursor-not-allowed rounded-full bg-secondary px-5 font-semibold text-muted-foreground" data-testid="button-order-disabled">
-            Ordering opens soon
-          </button>
+          {addToCart.isError ? (
+            <p role="alert" className="mt-2 text-sm font-medium text-destructive">
+              {errorMessage(addToCart.error, "Could not add this dish to your cart.")}
+            </p>
+          ) : null}
+          {added ? (
+            <p role="status" className="mt-2 flex items-center justify-between gap-2 text-sm font-semibold text-foreground" data-testid="status-added-to-cart">
+              <span>Added to your cart.</span>
+              <Link href="/cart" className="text-primary underline underline-offset-4">View cart</Link>
+            </p>
+          ) : null}
+          {!p.isAvailable ? (
+            <button type="button" disabled className="mt-3 min-h-12 w-full cursor-not-allowed rounded-full bg-secondary px-5 font-semibold text-muted-foreground" data-testid="button-order-unavailable">
+              Currently unavailable
+            </button>
+          ) : !isSignedIn ? (
+            <Link href="/sign-in" className={`${btn.primary} mt-3 w-full`} data-testid="link-sign-in-to-order">
+              Sign in to add to cart · {formatRand(total)}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled={addToCart.isPending}
+              onClick={handleAddToCart}
+              className={`${btn.primary} mt-3 w-full`}
+              data-testid="button-add-to-cart"
+            >
+              {addToCart.isPending
+                ? "Adding..."
+                : missing.length
+                  ? `Choose ${missing[0]!.name}`
+                  : `Add to cart · ${formatRand(total)}`}
+            </button>
+          )}
         </div>
       </div>
     </div>
