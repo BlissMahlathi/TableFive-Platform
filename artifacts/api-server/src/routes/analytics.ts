@@ -52,7 +52,7 @@ router.get("/vendor/analytics", requireUser, async (req, res): Promise<void> => 
 });
 
 router.get("/admin/analytics/retention", requireUser, requireAdmin, async (_req, res): Promise<void> => {
-  const paidCheckouts = await db.select({ id: checkoutsTable.id })
+  const paidCheckouts = await db.select({ id: checkoutsTable.id, totalCents: checkoutsTable.totalCents })
     .from(checkoutsTable).where(eq(checkoutsTable.status, "paid"));
   const paidIds = paidCheckouts.map((checkout) => checkout.id);
   const rows = paidIds.length
@@ -85,9 +85,10 @@ router.get("/admin/analytics/retention", requireUser, requireAdmin, async (_req,
   const marketplaceAovCents = paidIds.length
     ? (() => {
         const marketCheckouts = [...new Set(qualifying.map((order) => order.checkoutId))];
-        return marketCheckouts.length
-          ? Math.round(qualifying.reduce((sum, order) => sum + order.totalCents, 0) / marketCheckouts.length)
-          : 0;
+        const checkoutTotals = paidCheckouts
+          .filter((checkout) => marketCheckouts.includes(checkout.id))
+          .reduce((sum, checkout) => sum + checkout.totalCents, 0);
+        return marketCheckouts.length ? Math.round(checkoutTotals / marketCheckouts.length) : 0;
       })()
     : 0;
 

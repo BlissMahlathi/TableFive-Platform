@@ -247,22 +247,53 @@ router.post("/cart/items", requireUser, withRefusal(async (req, res) => {
   const instructions = normalizeInstructions(data.instructions);
 
   await db.transaction(async (tx) => {
-    const [item] = await tx.insert(cartItemsTable).values({
-      cartId,
-      storeId: found.store.id,
-      productId: found.product.id,
-      quantity: data.quantity,
-      instructions,
-    }).returning({ id: cartItemsTable.id });
+    const [lockedProduct] = await tx.select({ stockQuantity: productsTable.stockQuantity })
+      .from(productsTable).where(eq(productsTable.id, found.product.id)).for("update");
+    const candidateRows = await tx.select({ id: cartItemsTable.id, quantity: cartItemsTable.quantity, instructions: cartItemsTable.instructions })
+      .from(cartItemsTable).where(and(
+        eq(cartItemsTable.cartId, cartId),
+        eq(cartItemsTable.productId, found.product.id),
+      ));
+    const candidateIds = candidateRows.map((row) => row.id);
+    const modifierRows = candidateIds.length
+      ? await tx.select({
+          cartItemId: cartItemModifiersTable.cartItemId,
+          optionId: cartItemModifiersTable.optionId,
+        }).from(cartItemModifiersTable).where(inArray(cartItemModifiersTable.cartItemId, candidateIds))
+      : [];
+    const selectedIds = [...new Set(validation.selected.map((item) => item.optionId))].sort((a, b) => a - b);
+    const existing = candidateRows.find((row) =>
+      row.instructions === instructions
+      && [...new Set(modifierRows.filter((modifier) => modifier.cartItemId === row.id).map((modifier) => modifier.optionId))]
+        .sort((a, b) => a - b).join(",") === selectedIds.join(","));
 
-    if (validation.selected.length) {
-      await tx.insert(cartItemModifiersTable).values(
-        validation.selected.map((m) => ({
-          cartItemId: item!.id,
-          groupId: m.groupId,
-          optionId: m.optionId,
-        })),
-      );
+    if (existing) {
+      const nextQuantity = existing.quantity + data.quantity;
+      if (lockedProduct?.stockQuantity !== null && lockedProduct?.stockQuantity !== undefined
+        && lockedProduct.stockQuantity < nextQuantity) {
+        throw new Refusal(409, lockedProduct.stockQuantity <= 0
+          ? "This dish is currently out of stock"
+          : `Only ${lockedProduct.stockQuantity} left in stock`);
+      }
+      await tx.update(cartItemsTable).set({ quantity: nextQuantity, updatedAt: new Date() })
+        .where(eq(cartItemsTable.id, existing.id));
+    } else {
+      const [item] = await tx.insert(cartItemsTable).values({
+        cartId,
+        storeId: found.store.id,
+        productId: found.product.id,
+        quantity: data.quantity,
+        instructions,
+      }).returning({ id: cartItemsTable.id });
+      if (validation.selected.length) {
+        await tx.insert(cartItemModifiersTable).values(
+          validation.selected.map((m) => ({
+            cartItemId: item!.id,
+            groupId: m.groupId,
+            optionId: m.optionId,
+          })),
+        );
+      }
     }
     await tx.update(cartsTable).set({ updatedAt: new Date() }).where(eq(cartsTable.id, cartId));
   });

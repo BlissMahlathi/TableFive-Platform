@@ -12,11 +12,11 @@ This tracks the supplied master requirements against the current repository. “
 
 ## Phase 3 — Food management
 
-**Partial.** Vendors can manage their own categories (one level of subcategories), dishes, WebP-processed photos (R2), store logo, cover photograph, full store profile/operating hours/fulfilment settings, modifier groups/options, and availability after approval. Admins can manage global categories and moderate product visibility. Missing: stock tracking and deeper nested categories.
+**Partial.** Vendors can manage their own categories (one level of subcategories), dishes, WebP-processed photos (R2), store logo, cover photograph, full store profile/operating hours/fulfilment settings, modifier groups/options, availability, and stock quantity after approval. Admins can manage global categories and moderate product visibility. Missing: deeper nested categories and disposable-database concurrency tests.
 
 ## Phase 4 — Customer storefront
 
-**Partial.** Home, search/filter, vendor storefront, product detail, dynamic modifier totals, special instructions, persistent multi-vendor shopping cart (grouped by vendor), accounts and responsive layouts exist. Missing: location selection, favourites/recommendations, inline edit of existing cart customisations, full cost transparency (service/discount totals at checkout) and customer/vendor contact paths.
+**Partial.** Home, search/filter, vendor storefront, product detail, dynamic modifier totals, special instructions, persistent multi-vendor shopping cart (grouped by vendor), inline cart customisation editing, account management and responsive layouts exist. Reorder adds current, available products and explicitly does not guess historical modifier selections. Missing: location selection, favourites/recommendations, full cost transparency (service/discount totals at checkout), customer/vendor contact paths and database concurrency/E2E verification.
 
 ## Phase 5 — Orders and payments
 
@@ -28,7 +28,7 @@ This tracks the supplied master requirements against the current repository. “
 
 ## Phase 7 — Advanced functionality
 
-**In progress.** Post-purchase reviews (one per delivered/completed order, admin moderation) and in-app notifications API exist. Missing: review/notification UI, promotions, email/push delivery, analytics, and scalable DB-side search.
+**In progress.** Post-purchase reviews (one per delivered/completed order, admin moderation), aggregate public review ratings, in-app notifications, vendor sharing/QR links, reorder, vendor/admin analytics and real notification producers exist. Public reviews no longer expose customer names. Missing: promotions, email/push delivery, complete DB-side search/paging contract coverage and end-to-end notification tests.
 
 ## Phase 8 — Mobile
 

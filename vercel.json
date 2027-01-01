@@ -3,11 +3,19 @@
   "services": {
     "api-server": {
       "root": "artifacts/api-server",
-      "framework": "express"
+      "framework": "express",
+      "entrypoint": "src/app.ts"
     },
     "tablefive": {
       "root": "artifacts/tablefive",
-      "framework": "vite"
+      "framework": "vite",
+      "outputDirectory": "dist/public",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
     }
   },
   "rewrites": [

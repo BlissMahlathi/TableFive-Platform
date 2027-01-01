@@ -35,13 +35,7 @@ Vendor application documents continue to accept only the configured PDF/JPEG/PNG
 
 ## Database update
 
-The repository manages Drizzle schema changes with `push` and has no migration runner. The photo table is extended with nullable object metadata, and the old `data` column is relaxed to nullable; existing values are preserved. Review the generated schema changes and apply them with:
-
-```bash
-pnpm --filter @workspace/db push
-```
-
-Do not use `push-force` for this change. Back up the database before applying schema changes to production.
+The repository has manual SQL migrations and Drizzle push tooling. Production database changes must not use `push` or `push-force`. Back up the database, review the ordered migration against staging, and apply it manually in a maintenance window.
 
 ## API endpoints
 

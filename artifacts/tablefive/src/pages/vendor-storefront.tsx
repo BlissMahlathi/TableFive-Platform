@@ -202,7 +202,6 @@ type StoreReviewsResponse = {
     rating: number;
     comment: string | null;
     createdAt: string;
-    customerName: string | null;
   }>;
 };
 
@@ -231,7 +230,7 @@ function StoreReviews({ slug }: { slug: string }) {
         {reviews.data.reviews.map((review) => (
           <li key={review.id} className="rounded-2xl border border-border bg-card p-5">
             <div className="flex items-center justify-between gap-2">
-              <p className="font-semibold">{review.customerName || "TableFive customer"}</p>
+              <p className="font-semibold">Verified customer</p>
               <span className="inline-flex items-center gap-1 text-sm font-semibold">
                 <Star className="size-4 fill-saffron text-saffron" aria-hidden="true" />
                 {review.rating}/5

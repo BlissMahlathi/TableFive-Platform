@@ -16,6 +16,7 @@ import {
   ordersTable,
   paymentsTable,
   productsTable,
+  productModifierGroupsTable,
   storesTable,
   vendorPayoutAccountsTable,
   notificationsTable,
@@ -30,6 +31,14 @@ import { calculateDynamicSplit } from "../lib/paystack";
 import {
   configuredVendorCommissionRate, vendorPayoutOperationsEnabled,
 } from "../lib/vendorPayoutPolicy";
+import {
+  mergeReorderQuantity,
+  normalizeReorderInstructions,
+  reorderConfigurationKey,
+  reorderLineAvailable,
+  resolveHistoricalModifier,
+} from "../lib/reorderPolicy";
+import { shouldRestoreRefundStock, shouldRestoreStock } from "../lib/inventoryPolicy";
 import { requireAdmin, requireUser, type AppUser } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -611,6 +620,14 @@ router.post("/orders/:id/reorder", requireUser, withRefusal(async (req, res) => 
     const items = await tx.select().from(orderItemsTable)
       .where(eq(orderItemsTable.orderId, order.id)).orderBy(asc(orderItemsTable.id));
     const lines: Array<{ productId: number; name: string; quantity: number; status: "added" | "unavailable" }> = [];
+    const reorderConfigurations = new Map<string, {
+      productId: number;
+      storeId: number;
+      name: string;
+      quantity: number;
+      instructions: string | null;
+      modifiers: Array<{ groupId: number; optionId: number }>;
+    }>();
 
     for (const historicalItem of items) {
       if (historicalItem.productId === null) {
@@ -622,35 +639,159 @@ router.post("/orders/:id/reorder", requireUser, withRefusal(async (req, res) => 
         .innerJoin(storesTable, eq(productsTable.storeId, storesTable.id))
         .leftJoin(vendorPayoutAccountsTable, eq(productsTable.storeId, vendorPayoutAccountsTable.storeId))
         .where(eq(productsTable.id, historicalItem.productId)).for("update");
+      const quantity = Math.min(historicalItem.quantity, 20);
       if (!found || !found.product.isPublished || !found.product.isAvailable
         || !vendorCanSell(found.store, found.payout)) {
-        lines.push({ productId: historicalItem.productId, name: historicalItem.productName, quantity: historicalItem.quantity, status: "unavailable" });
+        lines.push({ productId: historicalItem.productId, name: historicalItem.productName, quantity, status: "unavailable" });
         continue;
       }
-      if (found.product.stockQuantity !== null && found.product.stockQuantity < historicalItem.quantity) {
-        lines.push({ productId: historicalItem.productId, name: historicalItem.productName, quantity: historicalItem.quantity, status: "unavailable" });
+      if (!reorderLineAvailable({
+        isPublished: found.product.isPublished,
+        isAvailable: found.product.isAvailable,
+        canSell: vendorCanSell(found.store, found.payout),
+        stockQuantity: found.product.stockQuantity,
+        requestedQuantity: quantity,
+      })) {
+        lines.push({ productId: historicalItem.productId, name: historicalItem.productName, quantity, status: "unavailable" });
         continue;
       }
-      await tx.insert(cartItemsTable).values({
-        cartId: cart!.id,
-        storeId: found.store.id,
+
+      const historicalModifiers = await tx.select().from(orderItemModifiersTable)
+        .where(eq(orderItemModifiersTable.orderItemId, historicalItem.id));
+      const assignedLinks = await tx.select({ groupId: productModifierGroupsTable.groupId })
+        .from(productModifierGroupsTable)
+        .innerJoin(modifierGroupsTable, and(
+          eq(productModifierGroupsTable.groupId, modifierGroupsTable.id),
+          eq(modifierGroupsTable.storeId, found.store.id),
+          eq(modifierGroupsTable.isActive, true),
+        ))
+        .where(eq(productModifierGroupsTable.productId, found.product.id));
+      const groups = assignedLinks.length
+        ? await tx.select().from(modifierGroupsTable)
+          .where(inArray(modifierGroupsTable.id, assignedLinks.map((link) => link.groupId)))
+        : [];
+      const options = groups.length
+        ? await tx.select().from(modifierOptionsTable)
+          .where(inArray(modifierOptionsTable.groupId, groups.map((group) => group.id)))
+        : [];
+
+      let modifiersUnavailable = false;
+      const resolvedModifiers: Array<{ groupId: number; optionId: number }> = [];
+      const assignedGroupDetails = groups.map((group) => ({
+        id: group.id,
+        name: group.name,
+        isActive: group.isActive,
+        options: options.filter((option) => option.groupId === group.id),
+      }));
+      for (const historicalModifier of historicalModifiers) {
+        const resolved = resolveHistoricalModifier({
+          groupName: historicalModifier.groupName,
+          optionName: historicalModifier.optionName,
+          assignedGroups: assignedGroupDetails,
+        });
+        if (!resolved) {
+          modifiersUnavailable = true;
+          break;
+        }
+        resolvedModifiers.push(resolved);
+      }
+      if (modifiersUnavailable) {
+        lines.push({ productId: historicalItem.productId, name: historicalItem.productName, quantity, status: "unavailable" });
+        continue;
+      }
+
+      const configuration = {
         productId: found.product.id,
-        quantity: Math.min(historicalItem.quantity, 20),
-        instructions: historicalItem.instructions,
+        instructions: normalizeReorderInstructions(historicalItem.instructions),
+        modifiers: resolvedModifiers,
+      };
+      const key = reorderConfigurationKey(configuration);
+      const existing = reorderConfigurations.get(key);
+      if (existing) {
+        existing.quantity = mergeReorderQuantity(existing.quantity, quantity);
+      } else {
+        reorderConfigurations.set(key, {
+          productId: found.product.id,
+          storeId: found.store.id,
+          name: found.product.name,
+          quantity,
+          instructions: configuration.instructions,
+          modifiers: resolvedModifiers,
+        });
+      }
+    }
+
+    const existingCartItems = await tx.select().from(cartItemsTable)
+      .where(eq(cartItemsTable.cartId, cart!.id));
+    const existingModifierRows = existingCartItems.length
+      ? await tx.select().from(cartItemModifiersTable)
+        .where(inArray(cartItemModifiersTable.cartItemId, existingCartItems.map((item) => item.id)))
+      : [];
+
+    for (const line of reorderConfigurations.values()) {
+      const matchingCartItems = existingCartItems.filter((item) =>
+        item.productId === line.productId
+        && normalizeReorderInstructions(item.instructions) === line.instructions);
+      const matchingLine = matchingCartItems.find((item) => {
+        const itemModifierIds = existingModifierRows
+          .filter((modifier) => modifier.cartItemId === item.id)
+          .map((modifier) => `${modifier.groupId}:${modifier.optionId}`)
+          .sort();
+        const lineModifierIds = line.modifiers
+          .map((modifier) => `${modifier.groupId}:${modifier.optionId}`)
+          .sort();
+        return itemModifierIds.join(",") === lineModifierIds.join(",");
       });
-      lines.push({
-        productId: found.product.id,
-        name: found.product.name,
-        quantity: Math.min(historicalItem.quantity, 20),
-        status: "added",
-      });
+
+      const nextQuantity = matchingLine
+        ? mergeReorderQuantity(matchingLine.quantity, line.quantity)
+        : line.quantity;
+      const [lockedProduct] = await tx.select({ stockQuantity: productsTable.stockQuantity })
+        .from(productsTable).where(eq(productsTable.id, line.productId)).for("update");
+      const cartQuantityForProduct = existingCartItems
+        .filter((item) => item.productId === line.productId)
+        .reduce((sum, item) => sum + item.quantity, 0);
+      const otherCartQuantity = matchingLine
+        ? cartQuantityForProduct - matchingLine.quantity
+        : cartQuantityForProduct;
+      if (lockedProduct?.stockQuantity !== null
+        && lockedProduct?.stockQuantity !== undefined
+        && lockedProduct.stockQuantity < otherCartQuantity + nextQuantity) {
+        lines.push({ productId: line.productId, name: line.name, quantity: line.quantity, status: "unavailable" });
+        continue;
+      }
+
+      if (matchingLine) {
+        await tx.update(cartItemsTable).set({
+          quantity: nextQuantity,
+          updatedAt: new Date(),
+        }).where(eq(cartItemsTable.id, matchingLine.id));
+      } else {
+        const [item] = await tx.insert(cartItemsTable).values({
+          cartId: cart!.id,
+          storeId: line.storeId,
+          productId: line.productId,
+          quantity: nextQuantity,
+          instructions: line.instructions,
+        }).returning({ id: cartItemsTable.id });
+        if (line.modifiers.length) {
+          await tx.insert(cartItemModifiersTable).values(
+            line.modifiers.map((modifier) => ({
+              cartItemId: item!.id,
+              groupId: modifier.groupId,
+              optionId: modifier.optionId,
+            })),
+          );
+        }
+      }
+      lines.push({ productId: line.productId, name: line.name, quantity: nextQuantity, status: "added" });
     }
     await tx.update(cartsTable).set({ updatedAt: new Date() }).where(eq(cartsTable.id, cart!.id));
     return lines;
   });
   res.json({
     lines: result,
-    note: "Reorder is product-only; historical modifiers are not guessed.",
+    note: "Reorder preserves stored modifier selections and instructions and never guesses unavailable modifiers.",
   });
 }));
 
@@ -722,6 +863,20 @@ router.patch("/vendor/orders/:id/status", requireUser, withRefusal(async (req, r
       note: note || null,
       actorUserId: user.id,
     });
+    if (nextStatus === "cancelled" && shouldRestoreStock(order.status, "vendor_cancellation")) {
+      const orderItems = await tx.select().from(orderItemsTable)
+        .where(eq(orderItemsTable.orderId, order.id));
+      for (const item of orderItems) {
+        if (item.productId === null) continue;
+        const [lockedProduct] = await tx.select().from(productsTable)
+          .where(eq(productsTable.id, item.productId)).for("update");
+        if (lockedProduct?.stockQuantity !== null && lockedProduct?.stockQuantity !== undefined) {
+          await tx.update(productsTable)
+            .set({ stockQuantity: lockedProduct.stockQuantity + item.quantity })
+            .where(eq(productsTable.id, item.productId));
+        }
+      }
+    }
     await tx.insert(notificationsTable).values({
       userId: order.customerUserId,
       type: "order_status",
@@ -836,21 +991,25 @@ router.post("/payments/webhooks/:provider", withRefusal(async (req, res): Promis
         .where(eq(checkoutsTable.id, payment.checkoutId));
       const orders = await tx.select().from(ordersTable)
         .where(eq(ordersTable.checkoutId, payment.checkoutId)).for("update");
-      const orderItems = orders.length
-        ? await tx.select().from(orderItemsTable).where(inArray(orderItemsTable.orderId, orders.map((order) => order.id)))
-        : [];
-      for (const item of orderItems) {
-        if (item.productId === null) continue;
-        const [lockedProduct] = await tx.select().from(productsTable)
-          .where(eq(productsTable.id, item.productId)).for("update");
-        if (lockedProduct?.stockQuantity !== null && lockedProduct?.stockQuantity !== undefined) {
-          await tx.update(productsTable)
-            .set({ stockQuantity: lockedProduct.stockQuantity + item.quantity })
-            .where(eq(productsTable.id, item.productId));
-        }
-      }
       for (const order of orders) {
         if (order.status === "refunded" || order.status === "cancelled") continue;
+        if (shouldRestoreRefundStock({
+          orderStatus: order.status,
+          refundResolution: { kind: "full" },
+        })) {
+          const orderItems = await tx.select().from(orderItemsTable)
+            .where(eq(orderItemsTable.orderId, order.id));
+          for (const item of orderItems) {
+            if (item.productId === null) continue;
+            const [lockedProduct] = await tx.select().from(productsTable)
+              .where(eq(productsTable.id, item.productId)).for("update");
+            if (lockedProduct?.stockQuantity !== null && lockedProduct?.stockQuantity !== undefined) {
+              await tx.update(productsTable)
+                .set({ stockQuantity: lockedProduct.stockQuantity + item.quantity })
+                .where(eq(productsTable.id, item.productId));
+            }
+          }
+        }
         await tx.update(ordersTable).set({ status: "refunded", updatedAt: new Date() })
           .where(eq(ordersTable.id, order.id));
         await tx.insert(orderStatusHistoryTable).values({
@@ -890,20 +1049,22 @@ router.post("/payments/webhooks/:provider", withRefusal(async (req, res): Promis
         .where(eq(checkoutsTable.id, payment.checkoutId));
       const failedOrders = await tx.select().from(ordersTable)
         .where(eq(ordersTable.checkoutId, payment.checkoutId)).for("update");
-      const failedItems = failedOrders.length
-        ? await tx.select().from(orderItemsTable).where(inArray(orderItemsTable.orderId, failedOrders.map((order) => order.id)))
-        : [];
-      for (const item of failedItems) {
-        if (item.productId === null) continue;
-        const [lockedProduct] = await tx.select().from(productsTable)
-          .where(eq(productsTable.id, item.productId)).for("update");
-        if (lockedProduct?.stockQuantity !== null && lockedProduct?.stockQuantity !== undefined) {
-          await tx.update(productsTable)
-            .set({ stockQuantity: lockedProduct.stockQuantity + item.quantity })
-            .where(eq(productsTable.id, item.productId));
-        }
-      }
       for (const order of failedOrders) {
+        if (order.status === "cancelled" || order.status === "refunded") continue;
+        if (shouldRestoreStock(order.status, "payment_failure")) {
+          const failedItems = await tx.select().from(orderItemsTable)
+            .where(eq(orderItemsTable.orderId, order.id));
+          for (const item of failedItems) {
+            if (item.productId === null) continue;
+            const [lockedProduct] = await tx.select().from(productsTable)
+              .where(eq(productsTable.id, item.productId)).for("update");
+            if (lockedProduct?.stockQuantity !== null && lockedProduct?.stockQuantity !== undefined) {
+              await tx.update(productsTable)
+                .set({ stockQuantity: lockedProduct.stockQuantity + item.quantity })
+                .where(eq(productsTable.id, item.productId));
+            }
+          }
+        }
         await tx.update(ordersTable).set({ status: "cancelled", updatedAt: new Date() })
           .where(eq(ordersTable.id, order.id));
         await tx.insert(orderStatusHistoryTable).values({

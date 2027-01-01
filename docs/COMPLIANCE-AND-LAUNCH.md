@@ -38,6 +38,8 @@ pnpm --filter @workspace/api-server run test
 pnpm run build
 ```
 
+Do not use `db push` as a production migration workflow. Use a reviewed, ordered migration plan and restore-tested database backup. See `docs/PRODUCTION-DEPLOYMENT.md`.
+
 ### Backups & Recovery
 - Enable automated daily PostgreSQL backups in production and test a full restore into a staging database before launch.
 - Schedule `pnpm --filter @workspace/api-server run purge-expired-documents` daily (cron/scheduled job).

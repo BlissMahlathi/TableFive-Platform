@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { and, avg, count, desc, eq } from "drizzle-orm";
 import { auditLogsTable, db, notificationsTable, ordersTable, reviewsTable, storesTable, usersTable } from "@workspace/db";
 import { requireAdmin, requireUser, type AppUser } from "../middlewares/auth";
 
@@ -82,17 +82,25 @@ router.get("/stores/:slug/reviews", async (req, res): Promise<void> => {
     rating: reviewsTable.rating,
     comment: reviewsTable.comment,
     createdAt: reviewsTable.createdAt,
-    customerName: usersTable.name,
   })
     .from(reviewsTable)
-    .innerJoin(usersTable, eq(reviewsTable.customerUserId, usersTable.id))
     .where(and(eq(reviewsTable.storeId, store.id), eq(reviewsTable.isVisible, true)))
     .orderBy(desc(reviewsTable.createdAt), desc(reviewsTable.id))
     .limit(50);
-
-  const count = rows.length;
-  const averageRating = count ? Number((rows.reduce((sum, r) => sum + r.rating, 0) / count).toFixed(1)) : null;
-  res.json({ averageRating, count, reviews: rows });
+  const [aggregate] = await db.select({
+    count: count(reviewsTable.id),
+    averageRating: avg(reviewsTable.rating),
+  }).from(reviewsTable).where(and(
+    eq(reviewsTable.storeId, store.id),
+    eq(reviewsTable.isVisible, true),
+  ));
+  const reviewCount = Number(aggregate?.count ?? 0);
+  const averageRating = aggregate?.averageRating === null
+    ? null
+    : aggregate?.averageRating
+      ? Number(Number(aggregate.averageRating).toFixed(1))
+      : null;
+  res.json({ averageRating, count: reviewCount, reviews: rows });
 });
 
 router.patch("/admin/reviews/:id/visibility", requireUser, requireAdmin, withRefusal(async (req, res) => {
