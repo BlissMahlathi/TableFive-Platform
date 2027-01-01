@@ -1511,6 +1511,450 @@ export const ReviewVendorPayoutResponse = zod.object({
 })
 
 
+export const listFinancialPoliciesResponseCommissionRateBpsMin = 0;
+export const listFinancialPoliciesResponseCommissionRateBpsMax = 10000;
+
+
+
+export const ListFinancialPoliciesResponseItem = zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'active', 'retired']),
+  "commissionRateBps": zod.int().min(listFinancialPoliciesResponseCommissionRateBpsMin).max(listFinancialPoliciesResponseCommissionRateBpsMax).nullable().describe('Null means no approved rate. 1000 is 10 percent.'),
+  "changeReason": zod.string(),
+  "createdBy": zod.uuid(),
+  "approvedBy": zod.uuid().nullable(),
+  "effectiveAt": zod.coerce.date().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListFinancialPoliciesResponse = zod.array(ListFinancialPoliciesResponseItem)
+
+
+export const createFinancialPolicyDraftBodyCommissionRateBpsMin = 0;
+export const createFinancialPolicyDraftBodyCommissionRateBpsMax = 10000;
+
+export const createFinancialPolicyDraftBodyChangeReasonMin = 8;
+export const createFinancialPolicyDraftBodyChangeReasonMax = 1000;
+
+
+
+export const CreateFinancialPolicyDraftBody = zod.object({
+  "commissionRateBps": zod.int().min(createFinancialPolicyDraftBodyCommissionRateBpsMin).max(createFinancialPolicyDraftBodyCommissionRateBpsMax).nullable(),
+  "changeReason": zod.string().min(createFinancialPolicyDraftBodyChangeReasonMin).max(createFinancialPolicyDraftBodyChangeReasonMax)
+})
+
+export const createFinancialPolicyDraftResponseCommissionRateBpsMin = 0;
+export const createFinancialPolicyDraftResponseCommissionRateBpsMax = 10000;
+
+
+
+export const CreateFinancialPolicyDraftResponse = zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'active', 'retired']),
+  "commissionRateBps": zod.int().min(createFinancialPolicyDraftResponseCommissionRateBpsMin).max(createFinancialPolicyDraftResponseCommissionRateBpsMax).nullable().describe('Null means no approved rate. 1000 is 10 percent.'),
+  "changeReason": zod.string(),
+  "createdBy": zod.uuid(),
+  "approvedBy": zod.uuid().nullable(),
+  "effectiveAt": zod.coerce.date().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const ActivateFinancialPolicyParams = zod.object({
+  "policyId": zod.coerce.number().int()
+})
+
+export const ActivateFinancialPolicyBody = zod.object({
+  "effectiveAt": zod.coerce.date()
+})
+
+export const activateFinancialPolicyResponseCommissionRateBpsMin = 0;
+export const activateFinancialPolicyResponseCommissionRateBpsMax = 10000;
+
+
+
+export const ActivateFinancialPolicyResponse = zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['draft', 'active', 'retired']),
+  "commissionRateBps": zod.int().min(activateFinancialPolicyResponseCommissionRateBpsMin).max(activateFinancialPolicyResponseCommissionRateBpsMax).nullable().describe('Null means no approved rate. 1000 is 10 percent.'),
+  "changeReason": zod.string(),
+  "createdBy": zod.uuid(),
+  "approvedBy": zod.uuid().nullable(),
+  "effectiveAt": zod.coerce.date().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const listDeliveryPartnersResponseOneNameMin = 2;
+export const listDeliveryPartnersResponseOneNameMax = 120;
+
+
+
+export const ListDeliveryPartnersResponseItem = zod.object({
+  "name": zod.string().min(listDeliveryPartnersResponseOneNameMin).max(listDeliveryPartnersResponseOneNameMax)
+}).and(zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['active', 'inactive']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListDeliveryPartnersResponse = zod.array(ListDeliveryPartnersResponseItem)
+
+
+export const createDeliveryPartnerBodyNameMin = 2;
+export const createDeliveryPartnerBodyNameMax = 120;
+
+
+
+export const CreateDeliveryPartnerBody = zod.object({
+  "name": zod.string().min(createDeliveryPartnerBodyNameMin).max(createDeliveryPartnerBodyNameMax)
+})
+
+export const createDeliveryPartnerResponseOneNameMin = 2;
+export const createDeliveryPartnerResponseOneNameMax = 120;
+
+
+
+export const CreateDeliveryPartnerResponse = zod.object({
+  "name": zod.string().min(createDeliveryPartnerResponseOneNameMin).max(createDeliveryPartnerResponseOneNameMax)
+}).and(zod.object({
+  "id": zod.int(),
+  "status": zod.enum(['active', 'inactive']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const listStoreDeliveryPoliciesResponseOneCoordinationFeeCentsMin = 0;
+
+
+
+export const ListStoreDeliveryPoliciesResponseItem = zod.object({
+  "responsibleParty": zod.enum(['vendor', 'delivery_partner', 'platform']),
+  "deliveryPartnerId": zod.int().nullable(),
+  "coordinationFeeCents": zod.int().min(listStoreDeliveryPoliciesResponseOneCoordinationFeeCentsMin).nullable()
+}).and(zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "effectiveAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListStoreDeliveryPoliciesResponse = zod.array(ListStoreDeliveryPoliciesResponseItem)
+
+
+export const UpdateStoreDeliveryPolicyParams = zod.object({
+  "storeId": zod.coerce.number().int()
+})
+
+export const updateStoreDeliveryPolicyBodyCoordinationFeeCentsMin = 0;
+
+
+
+export const UpdateStoreDeliveryPolicyBody = zod.object({
+  "responsibleParty": zod.enum(['vendor', 'delivery_partner', 'platform']),
+  "deliveryPartnerId": zod.int().nullable(),
+  "coordinationFeeCents": zod.int().min(updateStoreDeliveryPolicyBodyCoordinationFeeCentsMin).nullable()
+})
+
+export const updateStoreDeliveryPolicyResponseOneCoordinationFeeCentsMin = 0;
+
+
+
+export const UpdateStoreDeliveryPolicyResponse = zod.object({
+  "responsibleParty": zod.enum(['vendor', 'delivery_partner', 'platform']),
+  "deliveryPartnerId": zod.int().nullable(),
+  "coordinationFeeCents": zod.int().min(updateStoreDeliveryPolicyResponseOneCoordinationFeeCentsMin).nullable()
+}).and(zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "effectiveAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const ListCustomerRefundCasesResponseItem = zod.object({
+  "id": zod.int(),
+  "reference": zod.string(),
+  "orderId": zod.int(),
+  "orderNumber": zod.string(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "customerName": zod.string(),
+  "reasonCode": zod.string(),
+  "description": zod.string(),
+  "requestedAmountCents": zod.int(),
+  "approvedAmountCents": zod.int().nullable(),
+  "status": zod.enum(['submitted', 'awaiting_vendor', 'under_review', 'approved', 'rejected', 'refund_pending', 'refunded', 'escalated', 'closed']),
+  "responsibility": zod.enum(['vendor', 'platform', 'delivery_partner', 'customer', 'unresolved']),
+  "decisionNote": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "messages": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "authorName": zod.string(),
+  "authorRole": zod.enum(['customer', 'vendor', 'admin']),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "evidence": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "createdAt": zod.coerce.date()
+}))
+})
+export const ListCustomerRefundCasesResponse = zod.array(ListCustomerRefundCasesResponseItem)
+
+
+export const ListVendorRefundCasesResponseItem = zod.object({
+  "id": zod.int(),
+  "reference": zod.string(),
+  "orderId": zod.int(),
+  "orderNumber": zod.string(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "customerName": zod.string(),
+  "reasonCode": zod.string(),
+  "description": zod.string(),
+  "requestedAmountCents": zod.int(),
+  "approvedAmountCents": zod.int().nullable(),
+  "status": zod.enum(['submitted', 'awaiting_vendor', 'under_review', 'approved', 'rejected', 'refund_pending', 'refunded', 'escalated', 'closed']),
+  "responsibility": zod.enum(['vendor', 'platform', 'delivery_partner', 'customer', 'unresolved']),
+  "decisionNote": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "messages": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "authorName": zod.string(),
+  "authorRole": zod.enum(['customer', 'vendor', 'admin']),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "evidence": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "createdAt": zod.coerce.date()
+}))
+})
+export const ListVendorRefundCasesResponse = zod.array(ListVendorRefundCasesResponseItem)
+
+
+export const ListAdminRefundCasesResponseItem = zod.object({
+  "id": zod.int(),
+  "reference": zod.string(),
+  "orderId": zod.int(),
+  "orderNumber": zod.string(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "customerName": zod.string(),
+  "reasonCode": zod.string(),
+  "description": zod.string(),
+  "requestedAmountCents": zod.int(),
+  "approvedAmountCents": zod.int().nullable(),
+  "status": zod.enum(['submitted', 'awaiting_vendor', 'under_review', 'approved', 'rejected', 'refund_pending', 'refunded', 'escalated', 'closed']),
+  "responsibility": zod.enum(['vendor', 'platform', 'delivery_partner', 'customer', 'unresolved']),
+  "decisionNote": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "messages": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "authorName": zod.string(),
+  "authorRole": zod.enum(['customer', 'vendor', 'admin']),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "evidence": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "createdAt": zod.coerce.date()
+}))
+})
+export const ListAdminRefundCasesResponse = zod.array(ListAdminRefundCasesResponseItem)
+
+
+export const CreateRefundCaseParams = zod.object({
+  "orderId": zod.coerce.number().int()
+})
+
+export const createRefundCaseBodyReasonCodeMin = 2;
+export const createRefundCaseBodyReasonCodeMax = 80;
+
+export const createRefundCaseBodyDescriptionMin = 10;
+export const createRefundCaseBodyDescriptionMax = 4000;
+
+export const createRefundCaseBodyRequestedAmountCentsMin = 1;
+
+
+
+export const CreateRefundCaseBody = zod.object({
+  "reasonCode": zod.string().min(createRefundCaseBodyReasonCodeMin).max(createRefundCaseBodyReasonCodeMax),
+  "description": zod.string().min(createRefundCaseBodyDescriptionMin).max(createRefundCaseBodyDescriptionMax),
+  "requestedAmountCents": zod.int().min(createRefundCaseBodyRequestedAmountCentsMin)
+})
+
+export const CreateRefundCaseResponse = zod.object({
+  "id": zod.int(),
+  "reference": zod.string(),
+  "orderId": zod.int(),
+  "orderNumber": zod.string(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "customerName": zod.string(),
+  "reasonCode": zod.string(),
+  "description": zod.string(),
+  "requestedAmountCents": zod.int(),
+  "approvedAmountCents": zod.int().nullable(),
+  "status": zod.enum(['submitted', 'awaiting_vendor', 'under_review', 'approved', 'rejected', 'refund_pending', 'refunded', 'escalated', 'closed']),
+  "responsibility": zod.enum(['vendor', 'platform', 'delivery_partner', 'customer', 'unresolved']),
+  "decisionNote": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "messages": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "authorName": zod.string(),
+  "authorRole": zod.enum(['customer', 'vendor', 'admin']),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "evidence": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+export const AddRefundCaseMessageParams = zod.object({
+  "caseId": zod.coerce.number().int()
+})
+
+export const addRefundCaseMessageBodyMessageMin = 1;
+export const addRefundCaseMessageBodyMessageMax = 4000;
+
+
+
+export const AddRefundCaseMessageBody = zod.object({
+  "message": zod.string().min(addRefundCaseMessageBodyMessageMin).max(addRefundCaseMessageBodyMessageMax)
+})
+
+export const AddRefundCaseMessageResponse = zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "authorName": zod.string(),
+  "authorRole": zod.enum(['customer', 'vendor', 'admin']),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const UploadRefundCaseEvidenceParams = zod.object({
+  "caseId": zod.coerce.number().int()
+})
+
+export const uploadRefundCaseEvidenceHeaderXFileNameMax = 180;
+
+
+
+export const UploadRefundCaseEvidenceHeader = zod.object({
+  "x-file-name": zod.string().max(uploadRefundCaseEvidenceHeaderXFileNameMax)
+})
+
+export const UploadRefundCaseEvidenceResponse = zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const DecideRefundCaseParams = zod.object({
+  "caseId": zod.coerce.number().int()
+})
+
+export const decideRefundCaseBodyApprovedAmountCentsMin = 0;
+
+export const decideRefundCaseBodyDecisionNoteMin = 8;
+export const decideRefundCaseBodyDecisionNoteMax = 2000;
+
+
+
+export const DecideRefundCaseBody = zod.object({
+  "status": zod.enum(['under_review', 'awaiting_vendor', 'approved', 'rejected', 'escalated', 'closed']),
+  "responsibility": zod.enum(['vendor', 'platform', 'delivery_partner', 'customer', 'unresolved']),
+  "approvedAmountCents": zod.int().min(decideRefundCaseBodyApprovedAmountCentsMin).nullable(),
+  "decisionNote": zod.string().min(decideRefundCaseBodyDecisionNoteMin).max(decideRefundCaseBodyDecisionNoteMax)
+})
+
+export const DecideRefundCaseResponse = zod.object({
+  "id": zod.int(),
+  "reference": zod.string(),
+  "orderId": zod.int(),
+  "orderNumber": zod.string(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "customerName": zod.string(),
+  "reasonCode": zod.string(),
+  "description": zod.string(),
+  "requestedAmountCents": zod.int(),
+  "approvedAmountCents": zod.int().nullable(),
+  "status": zod.enum(['submitted', 'awaiting_vendor', 'under_review', 'approved', 'rejected', 'refund_pending', 'refunded', 'escalated', 'closed']),
+  "responsibility": zod.enum(['vendor', 'platform', 'delivery_partner', 'customer', 'unresolved']),
+  "decisionNote": zod.string().nullable(),
+  "decidedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "messages": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "authorName": zod.string(),
+  "authorRole": zod.enum(['customer', 'vendor', 'admin']),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "evidence": zod.array(zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "fileName": zod.string(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.int(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+export const DownloadRefundCaseEvidenceParams = zod.object({
+  "caseId": zod.coerce.number().int(),
+  "evidenceId": zod.coerce.number().int()
+})
+
+export const DownloadRefundCaseEvidenceResponse = zod.unknown()
+
+
 export const getVendorStoreResponseOneNameMin = 2;
 export const getVendorStoreResponseOneNameMax = 100;
 

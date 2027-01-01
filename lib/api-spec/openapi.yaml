@@ -564,6 +564,233 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/VendorPayoutAccount" }
+  /admin/financial-policies:
+    get:
+      operationId: listFinancialPolicies
+      tags: [admin]
+      responses:
+        "200":
+          description: Versioned administrator financial policies
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/FinancialPolicy" }
+    post:
+      operationId: createFinancialPolicyDraft
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FinancialPolicyDraftInput" }
+      responses:
+        "201":
+          description: Inactive financial policy draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancialPolicy" }
+        "400": { description: Invalid financial policy, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+  /admin/financial-policies/{policyId}/activate:
+    post:
+      operationId: activateFinancialPolicy
+      tags: [admin]
+      parameters:
+        - { name: policyId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FinancialPolicyActivationInput" }
+      responses:
+        "200":
+          description: Activated policy version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FinancialPolicy" }
+        "409": { description: Policy cannot be activated, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+  /admin/delivery-partners:
+    get:
+      operationId: listDeliveryPartners
+      tags: [admin]
+      responses:
+        "200":
+          description: Delivery partners configured by administrators
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DeliveryPartner" }
+    post:
+      operationId: createDeliveryPartner
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeliveryPartnerInput" }
+      responses:
+        "201":
+          description: Delivery partner created without settlement credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryPartner" }
+  /admin/store-delivery-policies:
+    get:
+      operationId: listStoreDeliveryPolicies
+      tags: [admin]
+      responses:
+        "200":
+          description: Store delivery responsibility and fee policies
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/StoreDeliveryPolicy" }
+  /admin/stores/{storeId}/delivery-policy:
+    put:
+      operationId: updateStoreDeliveryPolicy
+      tags: [admin]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StoreDeliveryPolicyInput" }
+      responses:
+        "200":
+          description: Updated store delivery responsibility
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreDeliveryPolicy" }
+        "400": { description: Invalid delivery policy, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+  /customer/refund-cases:
+    get:
+      operationId: listCustomerRefundCases
+      tags: [orders]
+      responses:
+        "200":
+          description: Refund and dispute cases opened by the customer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RefundCase" }
+  /vendor/refund-cases:
+    get:
+      operationId: listVendorRefundCases
+      tags: [vendor]
+      responses:
+        "200":
+          description: Cases associated with the vendor's store
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RefundCase" }
+  /admin/refund-cases:
+    get:
+      operationId: listAdminRefundCases
+      tags: [admin]
+      responses:
+        "200":
+          description: Refund and dispute cases awaiting review
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RefundCase" }
+  /orders/{orderId}/refund-cases:
+    post:
+      operationId: createRefundCase
+      tags: [orders]
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefundCaseInput" }
+      responses:
+        "201":
+          description: Refund case submitted for review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundCase" }
+        "403": { description: Order does not belong to the customer, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+  /refund-cases/{caseId}/messages:
+    post:
+      operationId: addRefundCaseMessage
+      tags: [orders]
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefundCaseMessageInput" }
+      responses:
+        "201":
+          description: Added case response
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundCaseMessage" }
+  /refund-cases/{caseId}/evidence:
+    post:
+      operationId: uploadRefundCaseEvidence
+      tags: [orders]
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: integer } }
+        - { name: x-file-name, in: header, required: true, schema: { type: string, maxLength: 180 } }
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema: { $ref: "#/components/schemas/RefundEvidenceBinary" }
+          image/jpeg:
+            schema: { $ref: "#/components/schemas/RefundEvidenceBinary" }
+          image/png:
+            schema: { $ref: "#/components/schemas/RefundEvidenceBinary" }
+          image/webp:
+            schema: { $ref: "#/components/schemas/RefundEvidenceBinary" }
+      responses:
+        "201":
+          description: Evidence stored privately
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundCaseEvidence" }
+  /admin/refund-cases/{caseId}/decision:
+    post:
+      operationId: decideRefundCase
+      tags: [admin]
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefundCaseDecisionInput" }
+      responses:
+        "200":
+          description: Updated admin decision; no provider refund is initiated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundCase" }
+        "409": { description: Case cannot be changed in its current state, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+  /admin/refund-cases/{caseId}/evidence/{evidenceId}/download:
+    get:
+      operationId: downloadRefundCaseEvidence
+      tags: [admin]
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: integer } }
+        - { name: evidenceId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Private refund evidence download for administrators
+          content:
+            application/octet-stream:
+              schema: { $ref: "#/components/schemas/RefundEvidenceBinary" }
   /vendor/store:
     get:
       operationId: getVendorStore
@@ -1284,3 +1511,141 @@ components:
         categories: { type: array, items: { $ref: "#/components/schemas/VendorCategory" } }
         products: { type: array, items: { $ref: "#/components/schemas/VendorProduct" } }
         modifierGroups: { type: array, items: { $ref: "#/components/schemas/VendorModifierGroup" } }
+    FinancialPolicyStatus:
+      type: string
+      enum: [draft, active, retired]
+    FinancialPolicy:
+      type: object
+      required: [id, status, commissionRateBps, changeReason, createdBy, approvedBy, effectiveAt, approvedAt, createdAt]
+      properties:
+        id: { type: integer }
+        status: { $ref: "#/components/schemas/FinancialPolicyStatus" }
+        commissionRateBps: { type: ["integer", "null"], minimum: 0, maximum: 10000, description: Null means no approved rate. 1000 is 10 percent. }
+        changeReason: { type: string }
+        createdBy: { type: string, format: uuid }
+        approvedBy: { type: ["string", "null"], format: uuid }
+        effectiveAt: { type: ["string", "null"], format: date-time }
+        approvedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    FinancialPolicyDraftInput:
+      type: object
+      required: [commissionRateBps, changeReason]
+      properties:
+        commissionRateBps: { type: ["integer", "null"], minimum: 0, maximum: 10000 }
+        changeReason: { type: string, minLength: 8, maxLength: 1000 }
+    FinancialPolicyActivationInput:
+      type: object
+      required: [effectiveAt]
+      properties:
+        effectiveAt: { type: string, format: date-time }
+    DeliveryResponsibleParty:
+      type: string
+      enum: [vendor, delivery_partner, platform]
+    DeliveryPartnerStatus:
+      type: string
+      enum: [active, inactive]
+    DeliveryPartnerInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+    DeliveryPartner:
+      allOf:
+        - $ref: "#/components/schemas/DeliveryPartnerInput"
+        - type: object
+          required: [id, status, createdAt, updatedAt]
+          properties:
+            id: { type: integer }
+            status: { $ref: "#/components/schemas/DeliveryPartnerStatus" }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    StoreDeliveryPolicyInput:
+      type: object
+      required: [responsibleParty, deliveryPartnerId, coordinationFeeCents]
+      properties:
+        responsibleParty: { $ref: "#/components/schemas/DeliveryResponsibleParty" }
+        deliveryPartnerId: { type: ["integer", "null"] }
+        coordinationFeeCents: { type: ["integer", "null"], minimum: 0 }
+    StoreDeliveryPolicy:
+      allOf:
+        - $ref: "#/components/schemas/StoreDeliveryPolicyInput"
+        - type: object
+          required: [id, storeId, storeName, effectiveAt, updatedAt]
+          properties:
+            id: { type: integer }
+            storeId: { type: integer }
+            storeName: { type: string }
+            effectiveAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    RefundCaseStatus:
+      type: string
+      enum: [submitted, awaiting_vendor, under_review, approved, rejected, refund_pending, refunded, escalated, closed]
+    RefundResponsibility:
+      type: string
+      enum: [vendor, platform, delivery_partner, customer, unresolved]
+    RefundCaseInput:
+      type: object
+      required: [reasonCode, description, requestedAmountCents]
+      properties:
+        reasonCode: { type: string, minLength: 2, maxLength: 80 }
+        description: { type: string, minLength: 10, maxLength: 4000 }
+        requestedAmountCents: { type: integer, minimum: 1 }
+    RefundCaseMessageInput:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 1, maxLength: 4000 }
+    RefundCaseMessage:
+      type: object
+      required: [id, caseId, authorName, authorRole, message, createdAt]
+      properties:
+        id: { type: integer }
+        caseId: { type: integer }
+        authorName: { type: string }
+        authorRole: { $ref: "#/components/schemas/Role" }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+    RefundCaseEvidence:
+      type: object
+      required: [id, caseId, fileName, contentType, sizeBytes, createdAt]
+      properties:
+        id: { type: integer }
+        caseId: { type: integer }
+        fileName: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer }
+        createdAt: { type: string, format: date-time }
+    RefundEvidenceBinary:
+      type: string
+      format: binary
+    RefundCase:
+      type: object
+      required: [id, reference, orderId, orderNumber, storeId, storeName, customerName, reasonCode, description, requestedAmountCents, approvedAmountCents, status, responsibility, decisionNote, decidedAt, createdAt, updatedAt, messages, evidence]
+      properties:
+        id: { type: integer }
+        reference: { type: string }
+        orderId: { type: integer }
+        orderNumber: { type: string }
+        storeId: { type: integer }
+        storeName: { type: string }
+        customerName: { type: string }
+        reasonCode: { type: string }
+        description: { type: string }
+        requestedAmountCents: { type: integer }
+        approvedAmountCents: { type: ["integer", "null"] }
+        status: { $ref: "#/components/schemas/RefundCaseStatus" }
+        responsibility: { $ref: "#/components/schemas/RefundResponsibility" }
+        decisionNote: { type: ["string", "null"] }
+        decidedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        messages: { type: array, items: { $ref: "#/components/schemas/RefundCaseMessage" } }
+        evidence: { type: array, items: { $ref: "#/components/schemas/RefundCaseEvidence" } }
+    RefundCaseDecisionInput:
+      type: object
+      required: [status, responsibility, approvedAmountCents, decisionNote]
+      properties:
+        status: { type: string, enum: [under_review, awaiting_vendor, approved, rejected, escalated, closed] }
+        responsibility: { $ref: "#/components/schemas/RefundResponsibility" }
+        approvedAmountCents: { type: ["integer", "null"], minimum: 0 }
+        decisionNote: { type: string, minLength: 8, maxLength: 2000 }

@@ -905,6 +905,226 @@ export interface VendorMenu {
   modifierGroups: VendorModifierGroup[];
 }
 
+export type FinancialPolicyStatus = typeof FinancialPolicyStatus[keyof typeof FinancialPolicyStatus];
+
+
+export const FinancialPolicyStatus = {
+  draft: 'draft',
+  active: 'active',
+  retired: 'retired',
+} as const;
+
+export interface FinancialPolicy {
+  id: number;
+  status: FinancialPolicyStatus;
+  /**
+     * Null means no approved rate. 1000 is 10 percent.
+     * @minimum 0
+     * @maximum 10000
+     * @nullable
+     */
+  commissionRateBps: number | null;
+  changeReason: string;
+  createdBy: string;
+  /** @nullable */
+  approvedBy: string | null;
+  /** @nullable */
+  effectiveAt: string | null;
+  /** @nullable */
+  approvedAt: string | null;
+  createdAt: string;
+}
+
+export interface FinancialPolicyDraftInput {
+  /**
+     * @minimum 0
+     * @maximum 10000
+     * @nullable
+     */
+  commissionRateBps: number | null;
+  /**
+     * @minLength 8
+     * @maxLength 1000
+     */
+  changeReason: string;
+}
+
+export interface FinancialPolicyActivationInput {
+  effectiveAt: string;
+}
+
+export type DeliveryResponsibleParty = typeof DeliveryResponsibleParty[keyof typeof DeliveryResponsibleParty];
+
+
+export const DeliveryResponsibleParty = {
+  vendor: 'vendor',
+  delivery_partner: 'delivery_partner',
+  platform: 'platform',
+} as const;
+
+export type DeliveryPartnerStatus = typeof DeliveryPartnerStatus[keyof typeof DeliveryPartnerStatus];
+
+
+export const DeliveryPartnerStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface DeliveryPartnerInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+}
+
+export type DeliveryPartner = DeliveryPartnerInput & {
+  id: number;
+  status: DeliveryPartnerStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export interface StoreDeliveryPolicyInput {
+  responsibleParty: DeliveryResponsibleParty;
+  /** @nullable */
+  deliveryPartnerId: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  coordinationFeeCents: number | null;
+}
+
+export type StoreDeliveryPolicy = StoreDeliveryPolicyInput & {
+  id: number;
+  storeId: number;
+  storeName: string;
+  effectiveAt: string;
+  updatedAt: string;
+};
+
+export type RefundCaseStatus = typeof RefundCaseStatus[keyof typeof RefundCaseStatus];
+
+
+export const RefundCaseStatus = {
+  submitted: 'submitted',
+  awaiting_vendor: 'awaiting_vendor',
+  under_review: 'under_review',
+  approved: 'approved',
+  rejected: 'rejected',
+  refund_pending: 'refund_pending',
+  refunded: 'refunded',
+  escalated: 'escalated',
+  closed: 'closed',
+} as const;
+
+export type RefundResponsibility = typeof RefundResponsibility[keyof typeof RefundResponsibility];
+
+
+export const RefundResponsibility = {
+  vendor: 'vendor',
+  platform: 'platform',
+  delivery_partner: 'delivery_partner',
+  customer: 'customer',
+  unresolved: 'unresolved',
+} as const;
+
+export interface RefundCaseInput {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  reasonCode: string;
+  /**
+     * @minLength 10
+     * @maxLength 4000
+     */
+  description: string;
+  /** @minimum 1 */
+  requestedAmountCents: number;
+}
+
+export interface RefundCaseMessageInput {
+  /**
+     * @minLength 1
+     * @maxLength 4000
+     */
+  message: string;
+}
+
+export interface RefundCaseMessage {
+  id: number;
+  caseId: number;
+  authorName: string;
+  authorRole: Role;
+  message: string;
+  createdAt: string;
+}
+
+export interface RefundCaseEvidence {
+  id: number;
+  caseId: number;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export type RefundEvidenceBinary = Blob;
+
+export interface RefundCase {
+  id: number;
+  reference: string;
+  orderId: number;
+  orderNumber: string;
+  storeId: number;
+  storeName: string;
+  customerName: string;
+  reasonCode: string;
+  description: string;
+  requestedAmountCents: number;
+  /** @nullable */
+  approvedAmountCents: number | null;
+  status: RefundCaseStatus;
+  responsibility: RefundResponsibility;
+  /** @nullable */
+  decisionNote: string | null;
+  /** @nullable */
+  decidedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  messages: RefundCaseMessage[];
+  evidence: RefundCaseEvidence[];
+}
+
+export type RefundCaseDecisionInputStatus = typeof RefundCaseDecisionInputStatus[keyof typeof RefundCaseDecisionInputStatus];
+
+
+export const RefundCaseDecisionInputStatus = {
+  under_review: 'under_review',
+  awaiting_vendor: 'awaiting_vendor',
+  approved: 'approved',
+  rejected: 'rejected',
+  escalated: 'escalated',
+  closed: 'closed',
+} as const;
+
+export interface RefundCaseDecisionInput {
+  status: RefundCaseDecisionInputStatus;
+  responsibility: RefundResponsibility;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  approvedAmountCents: number | null;
+  /**
+     * @minLength 8
+     * @maxLength 2000
+     */
+  decisionNote: string;
+}
+
 export type ListVendorsParams = {
   /** @maxLength 100 */
   search?: string;
