@@ -637,6 +637,21 @@ router.put("/vendor/products/:id/availability", requireUser, change(async (store
   await db.update(productsTable).set({ isAvailable }).where(eq(productsTable.id, product.id));
 }));
 
+router.put("/vendor/products/:id/stock", requireUser, change(async (store, req) => {
+  const product = await ownProduct(store.id, idParam(req));
+  const raw = req.body && typeof req.body === "object" ? req.body as Record<string, unknown> : {};
+  const stockQuantity = raw.stockQuantity === null
+    ? null
+    : typeof raw.stockQuantity === "number" && Number.isInteger(raw.stockQuantity)
+      ? raw.stockQuantity
+      : undefined;
+  if (stockQuantity === undefined || (stockQuantity !== null && (stockQuantity < 0 || stockQuantity > 100000))) {
+    throw new Refusal(400, "stockQuantity must be null or an integer from 0 to 100000");
+  }
+  await db.update(productsTable).set({ stockQuantity })
+    .where(eq(productsTable.id, product.id));
+}));
+
 // ---- Option (modifier) groups ----
 
 async function ownGroup(storeId: number, id: number) {

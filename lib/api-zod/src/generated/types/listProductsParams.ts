@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListProductsSort } from './listProductsSort';
 
 export type ListProductsParams = {
   /** @maxLength 100 */
@@ -14,4 +15,12 @@ export type ListProductsParams = {
   dietary?: string;
   /** @minimum 0 */
   maxPriceCents?: number;
+  sort?: ListProductsSort;
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
 };

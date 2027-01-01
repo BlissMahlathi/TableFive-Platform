@@ -294,6 +294,16 @@ router.patch("/cart/items/:id", requireUser, withRefusal(async (req, res) => {
   }
 
   await db.transaction(async (tx) => {
+    if (data.quantity !== undefined) {
+      const [lockedProduct] = await tx.select({ stockQuantity: productsTable.stockQuantity })
+        .from(productsTable).where(eq(productsTable.id, owned.item.productId)).for("update");
+      if (lockedProduct?.stockQuantity !== null && lockedProduct?.stockQuantity !== undefined
+        && lockedProduct.stockQuantity < data.quantity) {
+        throw new Refusal(409, lockedProduct.stockQuantity <= 0
+          ? "This dish is currently out of stock"
+          : `Only ${lockedProduct.stockQuantity} left in stock`);
+      }
+    }
     const updates: Partial<typeof cartItemsTable.$inferInsert> = { updatedAt: new Date() };
     if (data.quantity !== undefined) updates.quantity = data.quantity;
     if (data.instructions !== undefined) updates.instructions = normalizeInstructions(data.instructions);

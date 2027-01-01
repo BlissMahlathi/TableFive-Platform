@@ -174,13 +174,23 @@ export const listProductsQuerySearchMax = 100;
 
 export const listProductsQueryMaxPriceCentsMin = 0;
 
+export const listProductsQueryPageDefault = 1;
+export const listProductsQueryPageMin = 1;
+
+export const listProductsQueryPageSizeDefault = 24;
+export const listProductsQueryPageSizeMin = 1;
+export const listProductsQueryPageSizeMax = 100;
+
 
 
 export const ListProductsQueryParams = zod.object({
   "search": zod.coerce.string().max(listProductsQuerySearchMax).optional(),
   "category": zod.coerce.string().optional().describe('Category slug'),
   "dietary": zod.coerce.string().optional(),
-  "maxPriceCents": zod.coerce.number().int().min(listProductsQueryMaxPriceCentsMin).optional()
+  "maxPriceCents": zod.coerce.number().int().min(listProductsQueryMaxPriceCentsMin).optional(),
+  "sort": zod.enum(['featured', 'price_asc', 'price_desc', 'name']).optional(),
+  "page": zod.coerce.number().int().min(listProductsQueryPageMin).default(listProductsQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(listProductsQueryPageSizeMin).max(listProductsQueryPageSizeMax).default(listProductsQueryPageSizeDefault)
 })
 
 export const ListProductsResponseItem = zod.object({

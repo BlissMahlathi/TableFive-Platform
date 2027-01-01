@@ -18,6 +18,7 @@ import {
   productsTable,
   storesTable,
   vendorPayoutAccountsTable,
+  notificationsTable,
 } from "@workspace/db";
 import { allowedVendorTransitions, buildOrderTotals, canVendorTransition, type OrderStatus } from "../lib/orderPolicy";
 import { vendorCanSell } from "../lib/vendorPayoutPolicy";
@@ -71,16 +72,19 @@ function callbackHostAllowlist(): string[] {
 }
 
 function parseCallbackUrl(value: unknown): string | undefined {
-  if (value === undefined || value === null || value === "") return process.env.PAYSTACK_CALLBACK_URL;
+  if (value === undefined || value === null || value === "") {
+    value = process.env.PAYSTACK_CALLBACK_URL;
+  }
+  if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "string") throw new Refusal(400, "Invalid payment callback URL");
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Unsupported protocol");
+    if (url.protocol !== "https:") throw new Error("HTTPS required");
     // The callback is a browser redirect after payment. Only allow hosts the
     // owner explicitly configured (plus Paystack's configured default) so a
     // tampered checkout cannot turn payments into an open-redirect oracle.
     const allow = callbackHostAllowlist();
-    if (allow.length > 0 && !allow.includes(url.hostname.toLowerCase())) {
+    if (allow.length === 0 || !allow.includes(url.hostname.toLowerCase())) {
       throw new Error("Host not allowed");
     }
     return url.toString();
@@ -210,13 +214,18 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
         throw new Refusal(409, `"${product.name}" is no longer available`);
       }
       if (product.stockQuantity !== null) {
-        if (product.stockQuantity < item.quantity) {
-          throw new Refusal(409, product.stockQuantity <= 0
+        const [lockedProduct] = await tx.select().from(productsTable)
+          .where(eq(productsTable.id, product.id)).for("update");
+        if (!lockedProduct || lockedProduct.stockQuantity === null) {
+          throw new Refusal(409, `"${product.name}" is no longer available`);
+        }
+        if (lockedProduct.stockQuantity < item.quantity) {
+          throw new Refusal(409, lockedProduct.stockQuantity <= 0
             ? `"${product.name}" is out of stock`
-            : `Only ${product.stockQuantity} of "${product.name}" left in stock`);
+            : `Only ${lockedProduct.stockQuantity} of "${product.name}" left in stock`);
         }
         await tx.update(productsTable)
-          .set({ stockQuantity: product.stockQuantity - item.quantity })
+          .set({ stockQuantity: lockedProduct.stockQuantity - item.quantity })
           .where(eq(productsTable.id, product.id));
       }
       const itemMods = modRows.filter((m) => m.cartItemId === item.id);
@@ -360,6 +369,14 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
           : "Order received; payment due on delivery",
         actorUserId: user.id,
       });
+      if (group.store.ownerUserId) {
+        await tx.insert(notificationsTable).values({
+          userId: group.store.ownerUserId,
+          type: "order_received",
+          title: "New order received",
+          body: `${order!.orderNumber} for ${group.store.name}`,
+        });
+      }
       createdOrders.push(order!);
     }
 
@@ -578,6 +595,65 @@ router.get("/orders/:id", requireUser, withRefusal(async (req, res) => {
   res.json(hydrated);
 }));
 
+router.post("/orders/:id/reorder", requireUser, withRefusal(async (req, res) => {
+  const user = res.locals.user as AppUser;
+  const orderId = parseId(req.params.id);
+  const result = await db.transaction(async (tx) => {
+    const [order] = await tx.select().from(ordersTable)
+      .where(and(eq(ordersTable.id, orderId), eq(ordersTable.customerUserId, user.id))).for("update");
+    if (!order) throw new Refusal(404, "Order not found");
+
+    let [cart] = await tx.select().from(cartsTable).where(eq(cartsTable.userId, user.id)).for("update");
+    if (!cart) {
+      [cart] = await tx.insert(cartsTable).values({ userId: user.id }).returning();
+    }
+
+    const items = await tx.select().from(orderItemsTable)
+      .where(eq(orderItemsTable.orderId, order.id)).orderBy(asc(orderItemsTable.id));
+    const lines: Array<{ productId: number; name: string; quantity: number; status: "added" | "unavailable" }> = [];
+
+    for (const historicalItem of items) {
+      if (historicalItem.productId === null) {
+        lines.push({ productId: 0, name: historicalItem.productName, quantity: historicalItem.quantity, status: "unavailable" });
+        continue;
+      }
+      const [found] = await tx.select({ product: productsTable, store: storesTable, payout: vendorPayoutAccountsTable })
+        .from(productsTable)
+        .innerJoin(storesTable, eq(productsTable.storeId, storesTable.id))
+        .leftJoin(vendorPayoutAccountsTable, eq(productsTable.storeId, vendorPayoutAccountsTable.storeId))
+        .where(eq(productsTable.id, historicalItem.productId)).for("update");
+      if (!found || !found.product.isPublished || !found.product.isAvailable
+        || !vendorCanSell(found.store, found.payout)) {
+        lines.push({ productId: historicalItem.productId, name: historicalItem.productName, quantity: historicalItem.quantity, status: "unavailable" });
+        continue;
+      }
+      if (found.product.stockQuantity !== null && found.product.stockQuantity < historicalItem.quantity) {
+        lines.push({ productId: historicalItem.productId, name: historicalItem.productName, quantity: historicalItem.quantity, status: "unavailable" });
+        continue;
+      }
+      await tx.insert(cartItemsTable).values({
+        cartId: cart!.id,
+        storeId: found.store.id,
+        productId: found.product.id,
+        quantity: Math.min(historicalItem.quantity, 20),
+        instructions: historicalItem.instructions,
+      });
+      lines.push({
+        productId: found.product.id,
+        name: found.product.name,
+        quantity: Math.min(historicalItem.quantity, 20),
+        status: "added",
+      });
+    }
+    await tx.update(cartsTable).set({ updatedAt: new Date() }).where(eq(cartsTable.id, cart!.id));
+    return lines;
+  });
+  res.json({
+    lines: result,
+    note: "Reorder is product-only; historical modifiers are not guessed.",
+  });
+}));
+
 // ---- Vendor order queue ----
 
 router.get("/vendor/orders", requireUser, withRefusal(async (_req, res) => {
@@ -645,6 +721,12 @@ router.patch("/vendor/orders/:id/status", requireUser, withRefusal(async (req, r
       status: nextStatus,
       note: note || null,
       actorUserId: user.id,
+    });
+    await tx.insert(notificationsTable).values({
+      userId: order.customerUserId,
+      type: "order_status",
+      title: "Order status updated",
+      body: `${order.orderNumber} is now ${nextStatus.replaceAll("_", " ")}`,
     });
     return after!;
   });
@@ -754,6 +836,19 @@ router.post("/payments/webhooks/:provider", withRefusal(async (req, res): Promis
         .where(eq(checkoutsTable.id, payment.checkoutId));
       const orders = await tx.select().from(ordersTable)
         .where(eq(ordersTable.checkoutId, payment.checkoutId)).for("update");
+      const orderItems = orders.length
+        ? await tx.select().from(orderItemsTable).where(inArray(orderItemsTable.orderId, orders.map((order) => order.id)))
+        : [];
+      for (const item of orderItems) {
+        if (item.productId === null) continue;
+        const [lockedProduct] = await tx.select().from(productsTable)
+          .where(eq(productsTable.id, item.productId)).for("update");
+        if (lockedProduct?.stockQuantity !== null && lockedProduct?.stockQuantity !== undefined) {
+          await tx.update(productsTable)
+            .set({ stockQuantity: lockedProduct.stockQuantity + item.quantity })
+            .where(eq(productsTable.id, item.productId));
+        }
+      }
       for (const order of orders) {
         if (order.status === "refunded" || order.status === "cancelled") continue;
         await tx.update(ordersTable).set({ status: "refunded", updatedAt: new Date() })
@@ -789,6 +884,36 @@ router.post("/payments/webhooks/:provider", withRefusal(async (req, res): Promis
       },
       updatedAt: new Date(),
     }).where(eq(paymentsTable.id, payment.id));
+
+    if (event.status === "failed") {
+      await tx.update(checkoutsTable).set({ status: "cancelled", updatedAt: new Date() })
+        .where(eq(checkoutsTable.id, payment.checkoutId));
+      const failedOrders = await tx.select().from(ordersTable)
+        .where(eq(ordersTable.checkoutId, payment.checkoutId)).for("update");
+      const failedItems = failedOrders.length
+        ? await tx.select().from(orderItemsTable).where(inArray(orderItemsTable.orderId, failedOrders.map((order) => order.id)))
+        : [];
+      for (const item of failedItems) {
+        if (item.productId === null) continue;
+        const [lockedProduct] = await tx.select().from(productsTable)
+          .where(eq(productsTable.id, item.productId)).for("update");
+        if (lockedProduct?.stockQuantity !== null && lockedProduct?.stockQuantity !== undefined) {
+          await tx.update(productsTable)
+            .set({ stockQuantity: lockedProduct.stockQuantity + item.quantity })
+            .where(eq(productsTable.id, item.productId));
+        }
+      }
+      for (const order of failedOrders) {
+        await tx.update(ordersTable).set({ status: "cancelled", updatedAt: new Date() })
+          .where(eq(ordersTable.id, order.id));
+        await tx.insert(orderStatusHistoryTable).values({
+          orderId: order.id,
+          status: "cancelled",
+          note: "Online payment failed",
+          actorUserId: null,
+        });
+      }
+    }
 
     if (event.status === "succeeded") {
       await tx.update(checkoutsTable).set({ status: "paid", updatedAt: new Date() })

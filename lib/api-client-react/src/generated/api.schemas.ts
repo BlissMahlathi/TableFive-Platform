@@ -918,7 +918,25 @@ export type ListProductsParams = {
   dietary?: string;
   /** @minimum 0 */
   maxPriceCents?: number;
+  sort?: ListProductsSort;
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  pageSize?: number;
 };
+
+export type ListProductsSort = typeof ListProductsSort[keyof typeof ListProductsSort];
+
+
+export const ListProductsSort = {
+  featured: 'featured',
+  price_asc: 'price_asc',
+  price_desc: 'price_desc',
+  name: 'name',
+} as const;
 
 export type GetVendorLogo200 = {
   /** @nullable */

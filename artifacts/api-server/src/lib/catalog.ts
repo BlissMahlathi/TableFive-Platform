@@ -3,11 +3,18 @@ import { alias } from "drizzle-orm/pg-core";
 import { categoriesTable, db, productsTable, storesTable, vendorPayoutAccountsTable } from "@workspace/db";
 import { vendorCanSell } from "./vendorPayoutPolicy";
 
-function isOpenNow(opensAt: string, closesAt: string): boolean {
-  const now = new Intl.DateTimeFormat("en-GB", {
+function isOpenNow(opensAt: string, closesAt: string, openingDays: string[] | null): boolean {
+  const now = new Date();
+  const weekday = new Intl.DateTimeFormat("en-ZA", {
+    timeZone: "Africa/Johannesburg", weekday: "long",
+  }).format(now).toLowerCase();
+  if (openingDays?.length && !openingDays.some((day) => day.trim().toLowerCase() === weekday)) {
+    return false;
+  }
+  const time = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Johannesburg", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(new Date());
-  return opensAt <= closesAt ? now >= opensAt && now < closesAt : now >= opensAt || now < closesAt;
+  }).format(now);
+  return opensAt <= closesAt ? time >= opensAt && time < closesAt : time >= opensAt || time < closesAt;
 }
 
 /** Only approved, activated, payout-verified stores are ever visible. */
@@ -18,7 +25,7 @@ export async function publicVendors() {
   const products = await publicProducts();
   return stores.map((s) => ({
     ...s,
-    isOpen: isOpenNow(s.opensAt, s.closesAt),
+    isOpen: isOpenNow(s.opensAt, s.closesAt, s.openingDays),
     productCount: products.filter((p) => p.storeId === s.id).length,
   }));
 }

@@ -10,6 +10,7 @@ import ordersRouter from "./orders";
 import engagementRouter from "./engagement";
 import vendorOnboardingRouter from "./vendor-onboarding";
 import vendorPayoutRouter from "./vendor-payout";
+import analyticsRouter from "./analytics";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(ordersRouter);
 router.use(engagementRouter);
 router.use(vendorOnboardingRouter);
 router.use(vendorPayoutRouter);
+router.use(analyticsRouter);
 
 export default router;

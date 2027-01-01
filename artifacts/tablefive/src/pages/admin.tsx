@@ -36,6 +36,7 @@ import { errorMessage, formatDate, formatRand, sentence } from "@/lib/format";
 import { useSession, useTitle } from "@/hooks/use-session";
 import { useToast } from "@/hooks/use-toast";
 import { ROLE_LABEL } from "@/pages/account";
+import { AdminRetentionAnalytics } from "@/components/admin/analytics";
 
 const COUNTS: [keyof AdminOverview, string][] = [
   ["customers", "Customers"],
@@ -368,6 +369,7 @@ export default function AdminPage() {
     <div className="shell pt-8 md:pt-12">
       <h1 className="mb-6 text-4xl font-extrabold tracking-tight md:text-5xl">Admin desk</h1>
       <Overview />
+      <AdminRetentionAnalytics />
       <VendorApplications />
       <AdminOnboardingPanel />
       <AdminOrdersPanel />

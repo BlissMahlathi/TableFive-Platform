@@ -67,12 +67,22 @@ router.get("/products", async (req, res): Promise<void> => {
   const term = search?.trim().toLowerCase() ?? "";
   const [products, categories] = await Promise.all([publicProducts(), db.select().from(categoriesTable)]);
   const wanted = categories.find((c) => c.slug === category);
-  res.json(ListProductsResponse.parse(products.filter((p) =>
+  let filtered = products.filter((p) =>
     has(`${p.name} ${p.description} ${p.vendorName} ${p.categoryName} ${p.ingredients.join(" ")}`, term) &&
     (!category || (!!wanted && (p.categoryId === wanted.id || p.parentId === wanted.id))) &&
     (!dietary || p.dietary.some((d) => d.toLowerCase() === dietary.toLowerCase())) &&
     (maxPriceCents === undefined || (p.promoPriceCents ?? p.basePriceCents) <= maxPriceCents),
-  )));
+  );
+  const sort = typeof req.query.sort === "string" ? req.query.sort : "featured";
+  if (sort === "price_asc") filtered = filtered.sort((a, b) => (a.promoPriceCents ?? a.basePriceCents) - (b.promoPriceCents ?? b.basePriceCents));
+  if (sort === "price_desc") filtered = filtered.sort((a, b) => (b.promoPriceCents ?? b.basePriceCents) - (a.promoPriceCents ?? a.basePriceCents));
+  if (sort === "name") filtered = filtered.sort((a, b) => a.name.localeCompare(b.name));
+  const rawPage = Number(req.query.page ?? 1);
+  const rawPageSize = Number(req.query.pageSize ?? 24);
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const pageSize = Number.isInteger(rawPageSize) && rawPageSize >= 1 && rawPageSize <= 100 ? rawPageSize : 24;
+  const offset = (page - 1) * pageSize;
+  res.json(ListProductsResponse.parse(filtered.slice(offset, offset + pageSize)));
 });
 
 router.get("/products/:id", async (req, res): Promise<void> => {

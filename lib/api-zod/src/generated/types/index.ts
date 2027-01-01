@@ -17,6 +17,7 @@ export * from './categoryOrder';
 export * from './getVendorLogo200';
 export * from './healthStatus';
 export * from './listProductsParams';
+export * from './listProductsSort';
 export * from './listVendorsParams';
 export * from './marketplaceHome';
 export * from './modifierGroup';
