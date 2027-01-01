@@ -561,7 +561,8 @@ export interface VendorPayoutAccount {
   provider: string;
   hasSubaccount: boolean;
   status: VendorPayoutStatus;
-  accountHolderName: string;
+  /** @nullable */
+  accountHolderName: string | null;
   /** @nullable */
   accountHolderVerifiedAt: string | null;
   /** @nullable */
@@ -914,6 +915,29 @@ export const FinancialPolicyStatus = {
   retired: 'retired',
 } as const;
 
+export interface VendorCommissionOverrideInput {
+  /** @minimum 1 */
+  storeId: number;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  commissionRateBps: number;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  agreementReference: string;
+}
+
+export type VendorCommissionOverride = VendorCommissionOverrideInput & ({
+  storeName: string;
+  /** @nullable */
+  approvedBy: string | null;
+  /** @nullable */
+  effectiveAt: string | null;
+});
+
 export interface FinancialPolicy {
   id: number;
   status: FinancialPolicyStatus;
@@ -933,6 +957,7 @@ export interface FinancialPolicy {
   /** @nullable */
   approvedAt: string | null;
   createdAt: string;
+  vendorOverrides: VendorCommissionOverride[];
 }
 
 export interface FinancialPolicyDraftInput {
@@ -947,6 +972,8 @@ export interface FinancialPolicyDraftInput {
      * @maxLength 1000
      */
   changeReason: string;
+  /** @maxItems 500 */
+  vendorOverrides: VendorCommissionOverrideInput[];
 }
 
 export interface FinancialPolicyActivationInput {
@@ -996,13 +1023,25 @@ export interface StoreDeliveryPolicyInput {
   coordinationFeeCents: number | null;
 }
 
-export type StoreDeliveryPolicy = StoreDeliveryPolicyInput & {
-  id: number;
+export interface StoreDeliveryPolicy {
+  /** @nullable */
+  id: number | null;
   storeId: number;
   storeName: string;
-  effectiveAt: string;
-  updatedAt: string;
-};
+  offersDelivery: boolean;
+  responsibleParty: DeliveryResponsibleParty | null;
+  /** @nullable */
+  deliveryPartnerId: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  coordinationFeeCents: number | null;
+  /** @nullable */
+  effectiveAt: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+}
 
 export type RefundCaseStatus = typeof RefundCaseStatus[keyof typeof RefundCaseStatus];
 
@@ -1123,6 +1162,30 @@ export interface RefundCaseDecisionInput {
      * @maxLength 2000
      */
   decisionNote: string;
+}
+
+export interface ManualRefundProcessingInput {
+  /** Administrator confirms that this record only queues a manual provider action; the API does not call Paystack. */
+  confirmManualProviderProcessing: boolean;
+}
+
+export type RefundTransactionStatus = typeof RefundTransactionStatus[keyof typeof RefundTransactionStatus];
+
+
+export const RefundTransactionStatus = {
+  pending: 'pending',
+  succeeded: 'succeeded',
+  failed: 'failed',
+  needs_reconciliation: 'needs_reconciliation',
+} as const;
+
+export interface RefundProcessingRecord {
+  id: number;
+  caseId: number;
+  /** @minimum 1 */
+  amountCents: number;
+  status: RefundTransactionStatus;
+  createdAt: string;
 }
 
 export type ListVendorsParams = {

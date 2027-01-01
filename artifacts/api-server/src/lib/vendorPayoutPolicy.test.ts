@@ -35,7 +35,7 @@ function withConfiguredSettlement(run: () => void) {
   }
 }
 
-test("vendors remain unable to sell until the finance policy model is implemented", () => {
+test("vendors remain unable to sell until settlement and provider refund reconciliation are approved", () => {
   const store = { status: "approved", setupStatus: "active" };
   assert.equal(vendorCanSell(store), false);
   withConfiguredSettlement(() => {
@@ -92,7 +92,7 @@ test("bank input validation rejects malformed details and normalizes account num
   }
 });
 
-test("environment flags cannot enable payout operations before the finance policy model exists", () => {
+test("environment flags cannot enable payout operations without written provider approval", () => {
   const original = Object.fromEntries(gateVariables.map((key) => [key, process.env[key]]));
   for (const key of gateVariables) delete process.env[key];
   try {

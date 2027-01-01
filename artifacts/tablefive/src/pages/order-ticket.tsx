@@ -1,10 +1,39 @@
 import { Link, useParams } from "wouter";
+import { useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, Clock, MessageCircle, ReceiptText, ShieldCheck } from "lucide-react";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
 import { useSession, useTitle } from "@/hooks/use-session";
 import { errorMessage, formatDate, formatRand } from "@/lib/format";
 import { orderStatusLabel, type OrderRecord } from "@/lib/orders";
+import { getListCustomerRefundCasesQueryKey, useCreateRefundCase, useListCustomerRefundCases } from "@workspace/api-client-react";
+import { CaseThread } from "@/components/refund-cases";
+
+function OrderRefundWorkflow({orderId,orderTotalCents,eligible}:{orderId:number;orderTotalCents:number;eligible:boolean}) {
+  const client=useQueryClient();
+  const cases=useListCustomerRefundCases({query:{queryKey:getListCustomerRefundCasesQueryKey()}});
+  const create=useCreateRefundCase();
+  const [open,setOpen]=useState(false);
+  const [reasonCode,setReasonCode]=useState("missing_items");
+  const [description,setDescription]=useState("");
+  const [amount,setAmount]=useState("");
+  const matching=(cases.data??[]).filter(item=>item.orderId===orderId);
+  const submit=(event:FormEvent)=>{event.preventDefault();const requested=Math.round(Number(amount)*100);if(!Number.isFinite(requested)||requested<1||requested>orderTotalCents||description.trim().length<10)return;create.mutate({orderId,data:{reasonCode,description:description.trim(),requestedAmountCents:requested}},{onSuccess:()=>{setOpen(false);setDescription("");setAmount("");void client.invalidateQueries({queryKey:getListCustomerRefundCasesQueryKey()});}});};
+  return <section className="mt-8 rounded-3xl border border-border bg-card p-5 md:p-6" aria-labelledby="refund-workflow-title">
+     <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Order support</p><h2 id="refund-workflow-title" className="mt-1 text-2xl font-extrabold">Refund case</h2><p className="mt-1 max-w-xl text-sm text-muted-foreground">Raise a case about this order and keep the conversation and evidence together. A case request is not a refund confirmation.</p></div>{eligible&&!open?<button type="button" onClick={()=>setOpen(true)} className={btn.outline} data-testid="button-open-refund-case">Request review</button>:null}</div>
+     {!eligible?<p className="mt-4 rounded-xl bg-secondary/50 p-4 text-sm text-muted-foreground">Online refund cases are available after a successful payment is confirmed.</p>:null}
+    {open?<form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
+      <label className="text-sm font-semibold">What went wrong?<select value={reasonCode} onChange={e=>setReasonCode(e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-input bg-background px-3" data-testid="select-refund-reason"><option value="missing_items">Missing items</option><option value="incorrect_order">Incorrect order</option><option value="quality_concern">Food quality concern</option><option value="late_delivery">Late delivery</option><option value="other">Other</option></select></label>
+       <label className="text-sm font-semibold">Amount requested (R)<input required type="number" min=".01" max={(orderTotalCents/100).toFixed(2)} step=".01" value={amount} onChange={e=>setAmount(e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-input bg-background px-3" data-testid="input-refund-amount"/></label>
+      <label className="text-sm font-semibold sm:col-span-2">Tell us what happened<textarea required minLength={10} maxLength={4000} rows={4} value={description} onChange={e=>setDescription(e.target.value)} className="mt-1.5 w-full rounded-xl border border-input bg-background p-3" data-testid="input-refund-description"/></label>
+       {Number.isFinite(Number(amount))&&Number(amount)*100>orderTotalCents?<p className="text-sm text-destructive sm:col-span-2" role="alert">Requested amount cannot exceed this vendor order total.</p>:null}
+       {create.isError?<p className="text-sm text-destructive sm:col-span-2" role="alert">{errorMessage(create.error,"Your case could not be submitted.")}</p>:null}
+      <div className="flex flex-wrap gap-2 sm:col-span-2"><button type="submit" disabled={create.isPending} className={btn.primary} data-testid="button-submit-refund-case">{create.isPending?"Submitting…":"Submit case"}</button><button type="button" onClick={()=>setOpen(false)} className={btn.outline} data-testid="button-cancel-refund-case">Cancel</button></div>
+    </form>:null}
+    {cases.isError?<p className="mt-4 text-sm text-destructive" role="alert">Your case history could not load. Refresh the page to try again.</p>:cases.isLoading?<div className="mt-4 h-24 animate-pulse rounded-xl bg-secondary" role="status" aria-label="Loading case history"/>:matching.length?<div className="mt-5 space-y-4">{matching.map(item=><CaseThread key={item.id} item={item} audience="customer"/>)}</div>:<p className="mt-4 rounded-xl bg-secondary/50 p-4 text-sm text-muted-foreground">There is no case linked to this order yet.</p>}
+  </section>;
+}
 
 async function fetchOrder(id: number): Promise<OrderRecord> {
   const response = await fetch(`/api/orders/${id}`);
@@ -122,6 +151,11 @@ export default function OrderTicketPage() {
           <div className="flex justify-between gap-4 border-t border-border pt-3 text-base font-extrabold"><dt>{isPaid ? "Total paid" : "Total due"}</dt><dd className="tabular-nums">{formatRand(record.totalCents)}</dd></div>
         </dl>
       </section>
+       <OrderRefundWorkflow
+         orderId={record.id}
+         orderTotalCents={record.totalCents}
+         eligible={record.paymentMethod === "online" && !["pending_payment", "cancelled", "refunded"].includes(record.status)}
+       />
 
       {runnerWhatsApp ? (
         <a href={runnerWhatsApp} target="_blank" rel="noreferrer" className={`${btn.ink} mt-6 w-full`}><MessageCircle className="size-5" /> WhatsApp Runner ({record.runnerName || "assigned"})</a>

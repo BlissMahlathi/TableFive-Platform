@@ -42,6 +42,7 @@ import type {
   HealthStatus,
   ListProductsParams,
   ListVendorsParams,
+  ManualRefundProcessingInput,
   MarketplaceHome,
   ModifierGroupInput,
   Product,
@@ -53,6 +54,7 @@ import type {
   RefundCaseInput,
   RefundCaseMessage,
   RefundCaseMessageInput,
+  RefundProcessingRecord,
   RoleChange,
   StoreDeliveryPolicy,
   StoreDeliveryPolicyInput,
@@ -4457,13 +4459,82 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDecideRefundCaseMutationOptions(options), queryClient);
     }
 
+export const getRecordRefundForManualProviderProcessingUrl = (caseId: number,) => {
+
+
+
+
+  return `/api/admin/refund-cases/${caseId}/refund-processing`
+}
+
+export const recordRefundForManualProviderProcessing = async (caseId: number,
+    manualRefundProcessingInput: ManualRefundProcessingInput, options?: Parameters<typeof customFetch>[1]): Promise<RefundProcessingRecord> => {
+
+  return customFetch<RefundProcessingRecord>(getRecordRefundForManualProviderProcessingUrl(caseId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(manualRefundProcessingInput)
+  }
+);}
+
+
+
+
+
+export const getRecordRefundForManualProviderProcessingMutationKey = () => ['recordRefundForManualProviderProcessing'] as const;
+
+export const getRecordRefundForManualProviderProcessingMutationOptions = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordRefundForManualProviderProcessing>>, TError,RecordRefundForManualProviderProcessingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordRefundForManualProviderProcessing>>, TError,RecordRefundForManualProviderProcessingMutationVariables, TContext> => {
+
+const mutationKey = getRecordRefundForManualProviderProcessingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordRefundForManualProviderProcessing>>, RecordRefundForManualProviderProcessingMutationVariables> = (props) => {
+          const {caseId,data} = props ?? {};
+
+          return  recordRefundForManualProviderProcessing(caseId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordRefundForManualProviderProcessingMutationResult = NonNullable<Awaited<ReturnType<typeof recordRefundForManualProviderProcessing>>>
+    export type RecordRefundForManualProviderProcessingMutationBody = BodyType<ManualRefundProcessingInput>
+    export type RecordRefundForManualProviderProcessingMutationError = ErrorType<ApiErrorBody>
+    export type RecordRefundForManualProviderProcessingMutationVariables = {caseId: number;data: BodyType<ManualRefundProcessingInput>}
+
+    export const useRecordRefundForManualProviderProcessing = <TError = ErrorType<ApiErrorBody>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordRefundForManualProviderProcessing>>, TError,RecordRefundForManualProviderProcessingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordRefundForManualProviderProcessing>>,
+        TError,
+        RecordRefundForManualProviderProcessingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordRefundForManualProviderProcessingMutationOptions(options), queryClient);
+    }
+
 export const getDownloadRefundCaseEvidenceUrl = (caseId: number,
     evidenceId: number,) => {
 
 
 
 
-  return `/api/admin/refund-cases/${caseId}/evidence/${evidenceId}/download`
+  return `/api/refund-cases/${caseId}/evidence/${evidenceId}/download`
 }
 
 export const downloadRefundCaseEvidence = async (caseId: number,
@@ -4485,7 +4556,7 @@ export const downloadRefundCaseEvidence = async (caseId: number,
 export const getDownloadRefundCaseEvidenceQueryKey = (caseId: number,
     evidenceId: number,) => {
     return [
-    `/api/admin/refund-cases/${caseId}/evidence/${evidenceId}/download`
+    `/api/refund-cases/${caseId}/evidence/${evidenceId}/download`
     ] as const;
     }
 

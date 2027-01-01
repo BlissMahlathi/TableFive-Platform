@@ -6,6 +6,7 @@ import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
 import { useSession, useTitle } from "@/hooks/use-session";
 import { errorMessage, formatDate, formatRand } from "@/lib/format";
 import { orderStatusLabel, type OrderRecord } from "@/lib/orders";
+import { RefundCaseList } from "@/components/refund-cases";
 
 function ReviewForm({ orderId }: { orderId: number }) {
   const [rating, setRating] = useState(5);
@@ -106,12 +107,10 @@ export default function OrdersPage() {
 
   if (!orders.data?.length) {
     return (
-      <EmptyState
-        heading="h1"
-        title="No orders yet"
-        body="When you place an order, each vendor's order and its status timeline will appear here."
-        action={<Link href="/explore" className={btn.primary}>Explore food</Link>}
-      />
+      <main className="shell pb-16 pt-10">
+        <EmptyState heading="h1" title="No orders yet" body="When you place an order, each vendor's order and its status timeline will appear here." action={<Link href="/explore" className={btn.primary}>Explore food</Link>} />
+        <RefundCaseList audience="customer" />
+      </main>
     );
   }
 
@@ -192,6 +191,7 @@ export default function OrdersPage() {
           </article>
         ))}
       </div>
+      <RefundCaseList audience="customer" />
     </main>
   );
 }

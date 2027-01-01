@@ -1294,7 +1294,7 @@ export const GetVendorOnboardingResponse = zod.object({
   "provider": zod.string(),
   "hasSubaccount": zod.boolean(),
   "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
-  "accountHolderName": zod.string(),
+  "accountHolderName": zod.string().nullable(),
   "accountHolderVerifiedAt": zod.coerce.date().nullable(),
   "reviewMessage": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1322,7 +1322,7 @@ export const MarkVendorOnboardingReadyResponse = zod.object({
   "provider": zod.string(),
   "hasSubaccount": zod.boolean(),
   "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
-  "accountHolderName": zod.string(),
+  "accountHolderName": zod.string().nullable(),
   "accountHolderVerifiedAt": zod.coerce.date().nullable(),
   "reviewMessage": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1350,7 +1350,7 @@ export const ActivateVendorStoreResponse = zod.object({
   "provider": zod.string(),
   "hasSubaccount": zod.boolean(),
   "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
-  "accountHolderName": zod.string(),
+  "accountHolderName": zod.string().nullable(),
   "accountHolderVerifiedAt": zod.coerce.date().nullable(),
   "reviewMessage": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1503,7 +1503,7 @@ export const ReviewVendorPayoutResponse = zod.object({
   "provider": zod.string(),
   "hasSubaccount": zod.boolean(),
   "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
-  "accountHolderName": zod.string(),
+  "accountHolderName": zod.string().nullable(),
   "accountHolderVerifiedAt": zod.coerce.date().nullable(),
   "reviewMessage": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
@@ -1513,6 +1513,14 @@ export const ReviewVendorPayoutResponse = zod.object({
 
 export const listFinancialPoliciesResponseCommissionRateBpsMin = 0;
 export const listFinancialPoliciesResponseCommissionRateBpsMax = 10000;
+
+export const listFinancialPoliciesResponseVendorOverridesItemOneStoreIdMin = 1;
+
+export const listFinancialPoliciesResponseVendorOverridesItemOneCommissionRateBpsMin = 0;
+export const listFinancialPoliciesResponseVendorOverridesItemOneCommissionRateBpsMax = 10000;
+
+export const listFinancialPoliciesResponseVendorOverridesItemOneAgreementReferenceMin = 3;
+export const listFinancialPoliciesResponseVendorOverridesItemOneAgreementReferenceMax = 300;
 
 
 
@@ -1525,7 +1533,16 @@ export const ListFinancialPoliciesResponseItem = zod.object({
   "approvedBy": zod.uuid().nullable(),
   "effectiveAt": zod.coerce.date().nullable(),
   "approvedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "vendorOverrides": zod.array(zod.object({
+  "storeId": zod.int().min(listFinancialPoliciesResponseVendorOverridesItemOneStoreIdMin),
+  "commissionRateBps": zod.int().min(listFinancialPoliciesResponseVendorOverridesItemOneCommissionRateBpsMin).max(listFinancialPoliciesResponseVendorOverridesItemOneCommissionRateBpsMax),
+  "agreementReference": zod.string().min(listFinancialPoliciesResponseVendorOverridesItemOneAgreementReferenceMin).max(listFinancialPoliciesResponseVendorOverridesItemOneAgreementReferenceMax)
+}).and(zod.object({
+  "storeName": zod.string(),
+  "approvedBy": zod.uuid().nullable(),
+  "effectiveAt": zod.coerce.date().nullable()
+})))
 })
 export const ListFinancialPoliciesResponse = zod.array(ListFinancialPoliciesResponseItem)
 
@@ -1536,15 +1553,38 @@ export const createFinancialPolicyDraftBodyCommissionRateBpsMax = 10000;
 export const createFinancialPolicyDraftBodyChangeReasonMin = 8;
 export const createFinancialPolicyDraftBodyChangeReasonMax = 1000;
 
+export const createFinancialPolicyDraftBodyVendorOverridesItemStoreIdMin = 1;
+
+export const createFinancialPolicyDraftBodyVendorOverridesItemCommissionRateBpsMin = 0;
+export const createFinancialPolicyDraftBodyVendorOverridesItemCommissionRateBpsMax = 10000;
+
+export const createFinancialPolicyDraftBodyVendorOverridesItemAgreementReferenceMin = 3;
+export const createFinancialPolicyDraftBodyVendorOverridesItemAgreementReferenceMax = 300;
+
+export const createFinancialPolicyDraftBodyVendorOverridesMax = 500;
+
 
 
 export const CreateFinancialPolicyDraftBody = zod.object({
   "commissionRateBps": zod.int().min(createFinancialPolicyDraftBodyCommissionRateBpsMin).max(createFinancialPolicyDraftBodyCommissionRateBpsMax).nullable(),
-  "changeReason": zod.string().min(createFinancialPolicyDraftBodyChangeReasonMin).max(createFinancialPolicyDraftBodyChangeReasonMax)
+  "changeReason": zod.string().min(createFinancialPolicyDraftBodyChangeReasonMin).max(createFinancialPolicyDraftBodyChangeReasonMax),
+  "vendorOverrides": zod.array(zod.object({
+  "storeId": zod.int().min(createFinancialPolicyDraftBodyVendorOverridesItemStoreIdMin),
+  "commissionRateBps": zod.int().min(createFinancialPolicyDraftBodyVendorOverridesItemCommissionRateBpsMin).max(createFinancialPolicyDraftBodyVendorOverridesItemCommissionRateBpsMax),
+  "agreementReference": zod.string().min(createFinancialPolicyDraftBodyVendorOverridesItemAgreementReferenceMin).max(createFinancialPolicyDraftBodyVendorOverridesItemAgreementReferenceMax)
+})).max(createFinancialPolicyDraftBodyVendorOverridesMax)
 })
 
 export const createFinancialPolicyDraftResponseCommissionRateBpsMin = 0;
 export const createFinancialPolicyDraftResponseCommissionRateBpsMax = 10000;
+
+export const createFinancialPolicyDraftResponseVendorOverridesItemOneStoreIdMin = 1;
+
+export const createFinancialPolicyDraftResponseVendorOverridesItemOneCommissionRateBpsMin = 0;
+export const createFinancialPolicyDraftResponseVendorOverridesItemOneCommissionRateBpsMax = 10000;
+
+export const createFinancialPolicyDraftResponseVendorOverridesItemOneAgreementReferenceMin = 3;
+export const createFinancialPolicyDraftResponseVendorOverridesItemOneAgreementReferenceMax = 300;
 
 
 
@@ -1557,7 +1597,16 @@ export const CreateFinancialPolicyDraftResponse = zod.object({
   "approvedBy": zod.uuid().nullable(),
   "effectiveAt": zod.coerce.date().nullable(),
   "approvedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "vendorOverrides": zod.array(zod.object({
+  "storeId": zod.int().min(createFinancialPolicyDraftResponseVendorOverridesItemOneStoreIdMin),
+  "commissionRateBps": zod.int().min(createFinancialPolicyDraftResponseVendorOverridesItemOneCommissionRateBpsMin).max(createFinancialPolicyDraftResponseVendorOverridesItemOneCommissionRateBpsMax),
+  "agreementReference": zod.string().min(createFinancialPolicyDraftResponseVendorOverridesItemOneAgreementReferenceMin).max(createFinancialPolicyDraftResponseVendorOverridesItemOneAgreementReferenceMax)
+}).and(zod.object({
+  "storeName": zod.string(),
+  "approvedBy": zod.uuid().nullable(),
+  "effectiveAt": zod.coerce.date().nullable()
+})))
 })
 
 
@@ -1572,6 +1621,14 @@ export const ActivateFinancialPolicyBody = zod.object({
 export const activateFinancialPolicyResponseCommissionRateBpsMin = 0;
 export const activateFinancialPolicyResponseCommissionRateBpsMax = 10000;
 
+export const activateFinancialPolicyResponseVendorOverridesItemOneStoreIdMin = 1;
+
+export const activateFinancialPolicyResponseVendorOverridesItemOneCommissionRateBpsMin = 0;
+export const activateFinancialPolicyResponseVendorOverridesItemOneCommissionRateBpsMax = 10000;
+
+export const activateFinancialPolicyResponseVendorOverridesItemOneAgreementReferenceMin = 3;
+export const activateFinancialPolicyResponseVendorOverridesItemOneAgreementReferenceMax = 300;
+
 
 
 export const ActivateFinancialPolicyResponse = zod.object({
@@ -1583,7 +1640,16 @@ export const ActivateFinancialPolicyResponse = zod.object({
   "approvedBy": zod.uuid().nullable(),
   "effectiveAt": zod.coerce.date().nullable(),
   "approvedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "vendorOverrides": zod.array(zod.object({
+  "storeId": zod.int().min(activateFinancialPolicyResponseVendorOverridesItemOneStoreIdMin),
+  "commissionRateBps": zod.int().min(activateFinancialPolicyResponseVendorOverridesItemOneCommissionRateBpsMin).max(activateFinancialPolicyResponseVendorOverridesItemOneCommissionRateBpsMax),
+  "agreementReference": zod.string().min(activateFinancialPolicyResponseVendorOverridesItemOneAgreementReferenceMin).max(activateFinancialPolicyResponseVendorOverridesItemOneAgreementReferenceMax)
+}).and(zod.object({
+  "storeName": zod.string(),
+  "approvedBy": zod.uuid().nullable(),
+  "effectiveAt": zod.coerce.date().nullable()
+})))
 })
 
 
@@ -1627,21 +1693,21 @@ export const CreateDeliveryPartnerResponse = zod.object({
 }))
 
 
-export const listStoreDeliveryPoliciesResponseOneCoordinationFeeCentsMin = 0;
+export const listStoreDeliveryPoliciesResponseCoordinationFeeCentsMin = 0;
 
 
 
 export const ListStoreDeliveryPoliciesResponseItem = zod.object({
-  "responsibleParty": zod.enum(['vendor', 'delivery_partner', 'platform']),
-  "deliveryPartnerId": zod.int().nullable(),
-  "coordinationFeeCents": zod.int().min(listStoreDeliveryPoliciesResponseOneCoordinationFeeCentsMin).nullable()
-}).and(zod.object({
-  "id": zod.int(),
+  "id": zod.int().nullable(),
   "storeId": zod.int(),
   "storeName": zod.string(),
-  "effectiveAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
-}))
+  "offersDelivery": zod.boolean(),
+  "responsibleParty": zod.union([zod.enum(['vendor', 'delivery_partner', 'platform']),zod.null()]),
+  "deliveryPartnerId": zod.int().nullable(),
+  "coordinationFeeCents": zod.int().min(listStoreDeliveryPoliciesResponseCoordinationFeeCentsMin).nullable(),
+  "effectiveAt": zod.coerce.date().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
 export const ListStoreDeliveryPoliciesResponse = zod.array(ListStoreDeliveryPoliciesResponseItem)
 
 
@@ -1659,21 +1725,21 @@ export const UpdateStoreDeliveryPolicyBody = zod.object({
   "coordinationFeeCents": zod.int().min(updateStoreDeliveryPolicyBodyCoordinationFeeCentsMin).nullable()
 })
 
-export const updateStoreDeliveryPolicyResponseOneCoordinationFeeCentsMin = 0;
+export const updateStoreDeliveryPolicyResponseCoordinationFeeCentsMin = 0;
 
 
 
 export const UpdateStoreDeliveryPolicyResponse = zod.object({
-  "responsibleParty": zod.enum(['vendor', 'delivery_partner', 'platform']),
-  "deliveryPartnerId": zod.int().nullable(),
-  "coordinationFeeCents": zod.int().min(updateStoreDeliveryPolicyResponseOneCoordinationFeeCentsMin).nullable()
-}).and(zod.object({
-  "id": zod.int(),
+  "id": zod.int().nullable(),
   "storeId": zod.int(),
   "storeName": zod.string(),
-  "effectiveAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
-}))
+  "offersDelivery": zod.boolean(),
+  "responsibleParty": zod.union([zod.enum(['vendor', 'delivery_partner', 'platform']),zod.null()]),
+  "deliveryPartnerId": zod.int().nullable(),
+  "coordinationFeeCents": zod.int().min(updateStoreDeliveryPolicyResponseCoordinationFeeCentsMin).nullable(),
+  "effectiveAt": zod.coerce.date().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
 
 
 export const ListCustomerRefundCasesResponseItem = zod.object({
@@ -1944,6 +2010,27 @@ export const DecideRefundCaseResponse = zod.object({
   "sizeBytes": zod.int(),
   "createdAt": zod.coerce.date()
 }))
+})
+
+
+export const RecordRefundForManualProviderProcessingParams = zod.object({
+  "caseId": zod.coerce.number().int()
+})
+
+export const RecordRefundForManualProviderProcessingBody = zod.object({
+  "confirmManualProviderProcessing": zod.boolean().describe('Administrator confirms that this record only queues a manual provider action; the API does not call Paystack.')
+})
+
+export const recordRefundForManualProviderProcessingResponseAmountCentsMin = 1;
+
+
+
+export const RecordRefundForManualProviderProcessingResponse = zod.object({
+  "id": zod.int(),
+  "caseId": zod.int(),
+  "amountCents": zod.int().min(recordRefundForManualProviderProcessingResponseAmountCentsMin),
+  "status": zod.enum(['pending', 'succeeded', 'failed', 'needs_reconciliation']),
+  "createdAt": zod.coerce.date()
 })
 
 

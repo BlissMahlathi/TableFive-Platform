@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { VendorCommissionOverrideInput } from './vendorCommissionOverrideInput';
 
 export interface FinancialPolicyDraftInput {
   /**
@@ -18,4 +19,6 @@ export interface FinancialPolicyDraftInput {
      * @maxLength 1000
      */
   changeReason: string;
+  /** @maxItems 500 */
+  vendorOverrides: VendorCommissionOverrideInput[];
 }

@@ -31,6 +31,8 @@ import {
 import { AdminCategoriesPanel, AdminProductsPanel, AdminStoresPanel } from "@/components/admin/operations";
 import { AdminOrdersPanel } from "@/components/admin/orders";
 import { AdminOnboardingPanel } from "@/components/admin/onboarding";
+import { AdminFinanceRules } from "@/components/admin/finance-rules";
+import { RefundCaseList } from "@/components/refund-cases";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
 import { errorMessage, formatDate, formatRand, sentence } from "@/lib/format";
 import { useSession, useTitle } from "@/hooks/use-session";
@@ -373,6 +375,8 @@ export default function AdminPage() {
       <VendorApplications />
       <AdminOnboardingPanel />
       <AdminOrdersPanel />
+      <AdminFinanceRules />
+      <RefundCaseList audience="admin" />
       <AdminStoresPanel />
       <AdminCategoriesPanel />
       <AdminProductsPanel />

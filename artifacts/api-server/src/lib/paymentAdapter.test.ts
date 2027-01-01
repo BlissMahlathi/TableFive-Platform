@@ -37,6 +37,21 @@ test("rejects an invalid Paystack webhook signature", () => withSecret(() => {
   assert.equal(event, null);
 }));
 
+test("verifies a refund confirmation webhook without requiring a provider API call", () => withSecret(() => {
+  const refundPayload = JSON.stringify({
+    event: "refund.processed",
+    data: { reference: "TF-refund-test", amount: 1700, currency: "ZAR", status: "processed" },
+  });
+  const signature = crypto.createHmac("sha512", secret).update(refundPayload).digest("hex");
+  const event = paystackAdapter.verifyWebhook(Buffer.from(refundPayload), {
+    "x-paystack-signature": signature,
+  });
+  assert.equal(event?.status, "refunded");
+  assert.equal(event?.reference, "TF-refund-test");
+  assert.equal(event?.amountCents, 1700);
+  assert.equal(event?.currency, "ZAR");
+}));
+
 test("does not initialize Paystack when the secret is not configured", async () => {
   const previous = process.env.PAYSTACK_SECRET_KEY;
   delete process.env.PAYSTACK_SECRET_KEY;

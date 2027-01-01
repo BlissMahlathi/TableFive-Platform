@@ -18,6 +18,7 @@ import {
   useMarkVendorOnboardingReady,
 } from "@workspace/api-client-react";
 import { StoreProfilePanel } from "@/components/vendor/store-profile";
+import { RefundCaseList } from "@/components/refund-cases";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
 import { errorMessage, errorStatus } from "@/lib/format";
 import { useSession, useTitle } from "@/hooks/use-session";
@@ -87,7 +88,6 @@ export default function VendorOnboardingPage() {
       documentNumber: "",
     },
   });
-
   if (isLoaded && !isSignedIn) return <Redirect to="/sign-in" />;
   if (onboarding.isError && errorStatus(onboarding.error) === 403) {
     return <EmptyState heading="h1" title="Vendor setup is not available" body="Apply for a vendor account first, or contact support if you already have an application." action={<Link href="/vendor" className={btn.ink}>Back to vendor application</Link>} />;
@@ -247,6 +247,7 @@ export default function VendorOnboardingPage() {
         <p className="mt-2 text-muted-foreground">Keep your public details and operational settings up to date.</p>
         <div className="mt-5"><StoreProfilePanel /></div>
       </section>
+      <RefundCaseList audience="vendor" />
     </div>
   );
 }

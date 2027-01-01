@@ -1,6 +1,6 @@
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
 import {
   auditLogsTable,
   cartItemModifiersTable,
@@ -8,8 +8,15 @@ import {
   cartsTable,
   checkoutsTable,
   db,
+  deliveryPartnersTable,
+  financialAdjustmentsTable,
+  financialPolicyVersionsTable,
   modifierGroupsTable,
   modifierOptionsTable,
+  orderDeliveryAllocationsTable,
+  refundCaseEventsTable,
+  refundCasesTable,
+  refundTransactionsTable,
   orderItemModifiersTable,
   orderItemsTable,
   orderStatusHistoryTable,
@@ -18,18 +25,21 @@ import {
   productsTable,
   productModifierGroupsTable,
   storesTable,
+  storeDeliveryPoliciesTable,
+  vendorCommissionOverridesTable,
   vendorPayoutAccountsTable,
   notificationsTable,
 } from "@workspace/db";
 import { allowedVendorTransitions, buildOrderTotals, canVendorTransition, type OrderStatus } from "../lib/orderPolicy";
 import { vendorCanSell } from "../lib/vendorPayoutPolicy";
+import { refundAdjustmentType, selectUniqueRefundCandidate } from "../lib/refundPolicy";
 import {
   getPaymentAdapter, initializePaystackTransaction, PaymentInitializationError,
   shouldIgnorePaymentEvent,
 } from "../lib/paymentAdapter";
-import { calculateDynamicSplit } from "../lib/paystack";
+import { calculatePolicyDrivenSplit } from "../lib/paystack";
 import {
-  configuredVendorCommissionRate, vendorPayoutOperationsEnabled,
+  vendorPayoutOperationsEnabled,
 } from "../lib/vendorPayoutPolicy";
 import {
   mergeReorderQuantity,
@@ -206,6 +216,14 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       fulfilmentMethod: "collection" | "delivery";
       subtotalCents: number;
       deliveryFeeCents: number;
+      commissionRateBps: number;
+      commissionCents: number;
+      deliveryAllocation: {
+        responsibleParty: "vendor" | "delivery_partner" | "platform";
+        deliveryPartnerId: number | null;
+        coordinationFeeCents: number;
+        recipientAmountCents: number;
+      } | null;
       items: Array<{
         productId: number;
         productName: string;
@@ -271,6 +289,9 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
           fulfilmentMethod,
           subtotalCents: 0,
           deliveryFeeCents: fulfilmentMethod === "delivery" ? store.deliveryFeeCents : 0,
+          commissionRateBps: 0,
+          commissionCents: 0,
+          deliveryAllocation: null,
           items: [],
         };
         byStore.set(store.id, group);
@@ -294,9 +315,89 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
     }
 
     const vendorGroups = [...byStore.values()];
+    const now = new Date();
+    const [activePolicy] = await tx.select().from(financialPolicyVersionsTable).where(and(
+      eq(financialPolicyVersionsTable.status, "active"),
+      lte(financialPolicyVersionsTable.effectiveAt, now),
+    )).limit(1);
+    if (!activePolicy || activePolicy.commissionRateBps === null) {
+      throw new Refusal(503, "Checkout is paused until an approved commission policy is active");
+    }
+
+    const storeIds = vendorGroups.map((group) => group.store.id);
+    const overrides = await tx.select().from(vendorCommissionOverridesTable).where(and(
+      eq(vendorCommissionOverridesTable.policyVersionId, activePolicy.id),
+      inArray(vendorCommissionOverridesTable.storeId, storeIds),
+    ));
+    const overrideByStore = new Map(overrides
+      .filter((override) => override.approvedBy !== null && override.effectiveAt !== null
+        && override.effectiveAt.getTime() <= now.getTime()
+        && override.agreementReference.trim().length > 0)
+      .map((override) => [override.storeId, override.commissionRateBps]));
+
+    const deliveryGroups = vendorGroups.filter((group) => group.fulfilmentMethod === "delivery");
+    const deliveryStoreIds = deliveryGroups.map((group) => group.store.id);
+    const deliveryPolicies = deliveryStoreIds.length
+      ? await tx.select().from(storeDeliveryPoliciesTable)
+        .where(inArray(storeDeliveryPoliciesTable.storeId, deliveryStoreIds))
+      : [];
+    const deliveryPolicyByStore = new Map(deliveryPolicies.map((policy) => [policy.storeId, policy]));
+    const partnerIds = deliveryPolicies
+      .map((policy) => policy.deliveryPartnerId)
+      .filter((id): id is number => id !== null);
+    const deliveryPartners = partnerIds.length
+      ? await tx.select().from(deliveryPartnersTable)
+        .where(inArray(deliveryPartnersTable.id, partnerIds))
+      : [];
+    const partnerById = new Map(deliveryPartners.map((partner) => [partner.id, partner]));
+
+    for (const group of vendorGroups) {
+      const commissionRateBps = overrideByStore.get(group.store.id) ?? activePolicy.commissionRateBps;
+      group.commissionRateBps = commissionRateBps;
+      group.commissionCents = Math.round(group.subtotalCents * commissionRateBps / 10000);
+      if (group.fulfilmentMethod === "collection") {
+        if (group.deliveryFeeCents !== 0) throw new Refusal(409, "Collection orders must have no delivery charge");
+        group.deliveryAllocation = null;
+        continue;
+      }
+      const deliveryPolicy = deliveryPolicyByStore.get(group.store.id);
+      if (!deliveryPolicy) {
+        throw new Refusal(409, `${group.store.name} needs an approved delivery responsibility before checkout`);
+      }
+      if (deliveryPolicy.responsibleParty === "delivery_partner") {
+        if (deliveryPolicy.deliveryPartnerId === null || deliveryPolicy.coordinationFeeCents === null) {
+          throw new Refusal(409, `${group.store.name} has no complete delivery partner fee arrangement`);
+        }
+        const partner = partnerById.get(deliveryPolicy.deliveryPartnerId);
+        if (!partner || partner.status !== "active"
+          || !partner.settlementRecipientReference?.startsWith("ACCT_")) {
+          throw new Refusal(409, `${group.store.name}'s delivery partner has no supported settlement destination`);
+        }
+        if (deliveryPolicy.coordinationFeeCents > group.deliveryFeeCents) {
+          throw new Refusal(409, `${group.store.name}'s coordination fee exceeds the delivery fee`);
+        }
+        group.deliveryAllocation = {
+          responsibleParty: "delivery_partner",
+          deliveryPartnerId: partner.id,
+          coordinationFeeCents: deliveryPolicy.coordinationFeeCents,
+          recipientAmountCents: group.deliveryFeeCents - deliveryPolicy.coordinationFeeCents,
+        };
+        continue;
+      }
+      if (deliveryPolicy.deliveryPartnerId !== null) {
+        throw new Refusal(409, `${group.store.name} has an inconsistent delivery policy`);
+      }
+      group.deliveryAllocation = {
+        responsibleParty: deliveryPolicy.responsibleParty,
+        deliveryPartnerId: null,
+        coordinationFeeCents: 0,
+        recipientAmountCents: group.deliveryFeeCents,
+      };
+    }
+
     const totals = buildOrderTotals(vendorGroups.map((v) => ({
       subtotalCents: v.subtotalCents,
-      deliveryFeeCents: v.store.deliveryFeeCents,
+      deliveryFeeCents: v.deliveryFeeCents,
       fulfilmentMethod: v.fulfilmentMethod,
     })));
 
@@ -310,6 +411,7 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       currency: "ZAR",
       status: "pending",
       paymentProvider: paymentMethod === "online" ? "paystack" : "pay_on_delivery",
+      financialPolicyVersionId: activePolicy.id,
     }).returning();
 
     if (paymentMethod === "online") {
@@ -342,9 +444,22 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
         batchWave: group.fulfilmentMethod === "delivery" ? batchWave : null,
         pickupPin: String(randomInt(1000, 10000)),
         subtotalCents: group.subtotalCents,
+        commissionRateBps: group.commissionRateBps,
+        commissionCents: group.commissionCents,
         deliveryFeeCents: group.deliveryFeeCents,
         totalCents: group.subtotalCents + group.deliveryFeeCents,
       }).returning();
+      if (group.deliveryAllocation) {
+        await tx.insert(orderDeliveryAllocationsTable).values({
+          orderId: order!.id,
+          policyVersionId: activePolicy.id,
+          responsibleParty: group.deliveryAllocation.responsibleParty,
+          deliveryPartnerId: group.deliveryAllocation.deliveryPartnerId,
+          deliveryFeeCents: group.deliveryFeeCents,
+          coordinationFeeCents: group.deliveryAllocation.coordinationFeeCents,
+          recipientAmountCents: group.deliveryAllocation.recipientAmountCents,
+        });
+      }
 
       for (const item of group.items) {
         const [orderItem] = await tx.insert(orderItemsTable).values({
@@ -435,6 +550,14 @@ router.post("/payments/initialize", requireUser, withRefusal(async (req, res) =>
   ));
   if (!payment) throw new Refusal(404, "Paystack payment not found");
   if (payment.status === "succeeded") throw new Refusal(409, "This payment is already complete");
+  if (!checkout.financialPolicyVersionId) {
+    throw new Refusal(409, "This checkout has no approved financial policy snapshot");
+  }
+  const [policySnapshot] = await db.select().from(financialPolicyVersionsTable)
+    .where(eq(financialPolicyVersionsTable.id, checkout.financialPolicyVersionId)).limit(1);
+  if (!policySnapshot || policySnapshot.commissionRateBps === null || !policySnapshot.effectiveAt) {
+    throw new Refusal(409, "The checkout financial policy snapshot is incomplete");
+  }
 
   const orderRows = await db.select({
     order: ordersTable,
@@ -450,51 +573,81 @@ router.post("/payments/initialize", requireUser, withRefusal(async (req, res) =>
     throw new Refusal(409, "Checkout is paused until every vendor has verified payout setup");
   }
 
-  const commissionRate = configuredVendorCommissionRate();
-  const deliveryFeeAllocation = process.env.TABLEFIVE_DELIVERY_FEE_ALLOCATION;
-  if (
-    commissionRate === null
-    || (deliveryFeeAllocation !== "platform" && deliveryFeeAllocation !== "vendors")
-  ) {
-    throw new Refusal(503, "The checkout settlement allocation is not configured");
-  }
+  const orderIds = orderRows.map(({ order }) => order.id);
+  const deliveryAllocations = await db.select().from(orderDeliveryAllocationsTable)
+    .where(inArray(orderDeliveryAllocationsTable.orderId, orderIds));
+  const allocationByOrder = new Map(deliveryAllocations.map((allocation) => [allocation.orderId, allocation]));
+  const partnerIds = deliveryAllocations
+    .map((allocation) => allocation.deliveryPartnerId)
+    .filter((id): id is number => id !== null);
+  const deliveryPartners = partnerIds.length
+    ? await db.select().from(deliveryPartnersTable)
+      .where(inArray(deliveryPartnersTable.id, partnerIds))
+    : [];
+  const partnerById = new Map(deliveryPartners.map((partner) => [partner.id, partner]));
 
-  let splitResult: ReturnType<typeof calculateDynamicSplit>;
+  let splitResult: ReturnType<typeof calculatePolicyDrivenSplit>;
   try {
-    splitResult = calculateDynamicSplit({
+    splitResult = calculatePolicyDrivenSplit({
       reference: payment.providerReference,
       name: `TableFive checkout ${checkout.id}`,
-      deliveryFeeAllocation,
-      vendors: orderRows.map(({ order, payout }) => ({
+      checkoutTotalCents: checkout.totalCents,
+      orders: orderRows.map(({ order, payout }) => {
+        const allocation = allocationByOrder.get(order.id);
+        const deliveryPartner = allocation?.deliveryPartnerId === null || allocation?.deliveryPartnerId === undefined
+          ? null
+          : partnerById.get(allocation.deliveryPartnerId);
+        return {
         storeId: order.storeId,
-        subaccountCode: payout!.providerReference,
+        vendorSubaccountCode: payout!.providerReference,
         foodSubtotalCents: order.subtotalCents,
-        commissionRate,
+        commissionRateBps: order.commissionRateBps ?? -1,
+        commissionCents: order.commissionCents ?? -1,
+        fulfilmentMethod: order.fulfilmentMethod,
         deliveryFeeCents: order.deliveryFeeCents,
-      })),
+        deliveryAllocation: allocation ? {
+          responsibleParty: allocation.responsibleParty,
+          deliveryPartnerSubaccountCode: deliveryPartner?.status === "active"
+            ? deliveryPartner.settlementRecipientReference
+            : null,
+          deliveryFeeCents: allocation.deliveryFeeCents,
+          coordinationFeeCents: allocation.coordinationFeeCents,
+          recipientAmountCents: allocation.recipientAmountCents,
+        } : null,
+        };
+      }),
     });
   } catch {
-    throw new Refusal(409, "A valid vendor split could not be calculated for this checkout");
+    throw new Refusal(409, "A supported, reconciling split is not configured for this checkout");
   }
-  const splitTotal = splitResult.shares.reduce((sum, share) => sum + share.vendorShareCents, 0)
-    + splitResult.platformCommissionCents + splitResult.platformDeliveryFeesCents;
+  const splitTotal = splitResult.split.subaccounts.reduce((sum, item) => sum + item.share, 0)
+    + splitResult.platformCommissionCents
+    + splitResult.platformDeliveryFeesCents
+    + splitResult.platformCoordinationFeesCents
+    + splitResult.serviceFeeCents;
   if (splitTotal !== checkout.totalCents) {
     throw new Refusal(409, "The vendor split does not reconcile to the checkout total");
   }
 
   const settlementRecord = {
     model: "subaccount_split",
-    commissionPercent: commissionRate,
-    deliveryFeeAllocation,
-    refundAllocation: process.env.TABLEFIVE_REFUND_ALLOCATION,
+    policyVersionId: policySnapshot.id,
+    policyCommissionRateBps: policySnapshot.commissionRateBps,
+    policyEffectiveAt: policySnapshot.effectiveAt.toISOString(),
     platformCommissionCents: splitResult.platformCommissionCents,
     platformDeliveryFeesCents: splitResult.platformDeliveryFeesCents,
-    shares: splitResult.shares.map((share) => ({
+    platformCoordinationFeesCents: splitResult.platformCoordinationFeesCents,
+    serviceFeeCents: splitResult.serviceFeeCents,
+    shares: splitResult.orderShares.map((share) => ({
       storeId: share.storeId,
       vendorShareCents: share.vendorShareCents,
-      platformCommissionCents: share.platformCommissionCents,
-      deliveryFeeCents: share.deliveryFeeCents,
+      commissionCents: share.commissionCents,
+      deliveryRecipientAmountCents: share.deliveryRecipientAmountCents,
+      deliveryResponsibleParty: share.deliveryResponsibleParty,
+      deliveryPartnerShareCents: share.deliveryPartnerShareCents,
+      coordinationFeeCents: share.coordinationFeeCents,
     })),
+    providerSubaccountShares: splitResult.split.subaccounts,
   };
 
   const claim = await db.transaction(async (tx) => {
@@ -938,6 +1091,7 @@ router.post("/payments/webhooks/:provider", withRefusal(async (req, res): Promis
 
     if (event.status === "refunded") {
       const previousMetadata = jsonObject(payment.eventMetadata);
+      const eventHash = createHash("sha256").update(rawBody).digest("hex");
       const providerMetadata = {
         status: event.status,
         reference: event.reference,
@@ -945,24 +1099,19 @@ router.post("/payments/webhooks/:provider", withRefusal(async (req, res): Promis
         currency: event.currency,
         receivedAt: new Date().toISOString(),
         details: event.metadata,
+        eventHash,
       };
-      if (
-        payment.status !== "succeeded"
-        || event.amountCents !== payment.amountCents
-        || event.currency !== payment.currency
-      ) {
-        const reason = payment.status !== "succeeded"
-          ? "refund_before_confirmed_payment"
-          : "partial_or_unverified_refund";
-        const previousEvent = jsonObject(previousMetadata.lastProviderEvent);
+
+      const priorRefundEvent = await tx.select({ id: refundTransactionsTable.id })
+        .from(refundTransactionsTable)
+        .where(eq(refundTransactionsTable.providerEventHash, eventHash))
+        .limit(1);
+      if (priorRefundEvent.length) return;
+
+      const recordReconciliation = async (reason: string) => {
+        const priorEvent = jsonObject(previousMetadata.lastProviderEvent);
         const previousReconciliation = jsonObject(previousMetadata.reconciliation);
-        if (
-          previousReconciliation.required === true
-          && previousEvent.status === providerMetadata.status
-          && previousEvent.reference === providerMetadata.reference
-          && previousEvent.amountCents === providerMetadata.amountCents
-          && previousEvent.currency === providerMetadata.currency
-        ) return;
+        if (previousReconciliation.required === true && priorEvent.eventHash === eventHash) return;
         await tx.update(paymentsTable).set({
           eventMetadata: {
             ...previousMetadata,
@@ -976,30 +1125,149 @@ router.post("/payments/webhooks/:provider", withRefusal(async (req, res): Promis
           action: "payment.refund_reconciliation_required",
           detail: `Manual review required for checkout ${payment.checkoutId}`,
         });
+      };
+
+      if (payment.status !== "succeeded" || !Number.isInteger(event.amountCents)
+        || (event.amountCents ?? 0) < 1 || event.currency !== payment.currency) {
+        await recordReconciliation("refund_event_does_not_match_confirmed_payment");
         return;
       }
-      await tx.update(paymentsTable).set({
+      const candidates = await tx.select().from(refundTransactionsTable).where(and(
+        eq(refundTransactionsTable.paymentId, payment.id),
+        eq(refundTransactionsTable.provider, event.provider),
+        eq(refundTransactionsTable.status, "pending"),
+        eq(refundTransactionsTable.amountCents, event.amountCents!),
+      )).for("update");
+      const resolution = selectUniqueRefundCandidate(candidates, event.amountCents!);
+      if (resolution.kind !== "matched") {
+        await recordReconciliation(resolution.kind === "unmatched"
+          ? "provider_refund_has_no_matching_authorized_case"
+          : "provider_refund_matches_multiple_cases");
+        return;
+      }
+
+      const refundTransaction = resolution.candidate;
+      const [refundCase] = await tx.select().from(refundCasesTable)
+        .where(eq(refundCasesTable.id, refundTransaction.caseId)).for("update");
+      const [order] = refundCase
+        ? await tx.select().from(ordersTable).where(eq(ordersTable.id, refundCase.orderId)).for("update")
+        : [];
+      if (
+        !refundCase || !order
+        || refundCase.status !== "refund_pending"
+        || refundCase.approvedAmountCents !== refundTransaction.amountCents
+        || refundCase.responsibility === "unresolved"
+        || !refundCase.decidedBy
+      ) {
+        await tx.update(refundTransactionsTable).set({
+          status: "needs_reconciliation",
+          providerEventHash: eventHash,
+          updatedAt: new Date(),
+        }).where(eq(refundTransactionsTable.id, refundTransaction.id));
+        await recordReconciliation("authorized_refund_case_snapshot_does_not_match");
+        return;
+      }
+
+      const [allocation] = await tx.select().from(orderDeliveryAllocationsTable)
+        .where(eq(orderDeliveryAllocationsTable.orderId, order.id)).limit(1);
+      const adjustmentType = refundAdjustmentType(refundCase.responsibility);
+      if (!adjustmentType) {
+        await tx.update(refundTransactionsTable).set({
+          status: "needs_reconciliation",
+          providerEventHash: eventHash,
+          updatedAt: new Date(),
+        }).where(eq(refundTransactionsTable.id, refundTransaction.id));
+        await recordReconciliation("refund_responsibility_has_no_supported_ledger_classification");
+        return;
+      }
+      if (refundCase.responsibility === "delivery_partner" && !allocation?.deliveryPartnerId) {
+        await tx.update(refundTransactionsTable).set({
+          status: "needs_reconciliation",
+          providerEventHash: eventHash,
+          updatedAt: new Date(),
+        }).where(eq(refundTransactionsTable.id, refundTransaction.id));
+        await recordReconciliation("delivery_partner_refund_has_no_order_recipient_snapshot");
+        return;
+      }
+
+      await tx.update(refundTransactionsTable).set({
+        status: "succeeded",
+        providerEventHash: eventHash,
+        confirmedAt: new Date(),
+        updatedAt: new Date(),
+      }).where(eq(refundTransactionsTable.id, refundTransaction.id));
+      await tx.update(refundCasesTable).set({
         status: "refunded",
+        updatedAt: new Date(),
+      }).where(eq(refundCasesTable.id, refundCase.id));
+      await tx.insert(financialAdjustmentsTable).values({
+        caseId: refundCase.id,
+        orderId: order.id,
+        paymentId: payment.id,
+        storeId: order.storeId,
+        deliveryPartnerId: refundCase.responsibility === "delivery_partner"
+          ? allocation!.deliveryPartnerId
+          : null,
+        refundTransactionId: refundTransaction.id,
+        adjustmentType,
+        amountCents: refundTransaction.amountCents,
+        reason: refundCase.decisionNote ?? "Administrator-approved provider refund confirmed",
+        idempotencyKey: `refund-confirmed:${refundTransaction.id}:${adjustmentType}`,
+        actorUserId: refundCase.decidedBy,
+      });
+      await tx.insert(refundCaseEventsTable).values({
+        caseId: refundCase.id,
+        actorUserId: null,
+        eventType: "provider_refund_confirmed",
+        detail: {
+          refundTransactionId: refundTransaction.id,
+          amountCents: refundTransaction.amountCents,
+          providerReference: event.reference,
+          eventHash,
+        },
+      });
+
+      const successfulPaymentRefunds = await tx.select().from(refundTransactionsTable).where(and(
+        eq(refundTransactionsTable.paymentId, payment.id),
+        eq(refundTransactionsTable.status, "succeeded"),
+      ));
+      const totalPaymentRefunded = successfulPaymentRefunds.reduce((sum, item) => sum + item.amountCents, 0);
+      const paymentFullyRefunded = totalPaymentRefunded >= payment.amountCents;
+      const previousReconciliation = jsonObject(previousMetadata.reconciliation);
+      await tx.update(paymentsTable).set({
+        status: paymentFullyRefunded ? "refunded" : "succeeded",
         eventMetadata: {
           ...previousMetadata,
           lastProviderEvent: providerMetadata,
-          reconciliation: { required: false, recordedAt: new Date().toISOString() },
+          reconciliation: previousReconciliation.required === true
+            ? previousReconciliation
+            : { required: false, recordedAt: new Date().toISOString() },
         },
         updatedAt: new Date(),
       }).where(eq(paymentsTable.id, payment.id));
-      await tx.update(checkoutsTable).set({ status: "cancelled", updatedAt: new Date() })
-        .where(eq(checkoutsTable.id, payment.checkoutId));
-      const orders = await tx.select().from(ordersTable)
-        .where(eq(ordersTable.checkoutId, payment.checkoutId)).for("update");
-      for (const order of orders) {
-        if (order.status === "refunded" || order.status === "cancelled") continue;
+      if (paymentFullyRefunded) {
+        await tx.update(checkoutsTable).set({ status: "cancelled", updatedAt: new Date() })
+          .where(eq(checkoutsTable.id, payment.checkoutId));
+      }
+
+      const orderCases = await tx.select({ id: refundCasesTable.id }).from(refundCasesTable)
+        .where(eq(refundCasesTable.orderId, order.id));
+      const orderCaseIds = orderCases.map((item) => item.id);
+      const successfulOrderRefunds = orderCaseIds.length
+        ? await tx.select().from(refundTransactionsTable).where(and(
+          inArray(refundTransactionsTable.caseId, orderCaseIds),
+          eq(refundTransactionsTable.status, "succeeded"),
+        ))
+        : [];
+      const totalOrderRefunded = successfulOrderRefunds.reduce((sum, item) => sum + item.amountCents, 0);
+      if (totalOrderRefunded >= order.totalCents && order.status !== "refunded") {
         if (shouldRestoreRefundStock({
           orderStatus: order.status,
           refundResolution: { kind: "full" },
         })) {
-          const orderItems = await tx.select().from(orderItemsTable)
+          const refundedItems = await tx.select().from(orderItemsTable)
             .where(eq(orderItemsTable.orderId, order.id));
-          for (const item of orderItems) {
+          for (const item of refundedItems) {
             if (item.productId === null) continue;
             const [lockedProduct] = await tx.select().from(productsTable)
               .where(eq(productsTable.id, item.productId)).for("update");
@@ -1015,14 +1283,14 @@ router.post("/payments/webhooks/:provider", withRefusal(async (req, res): Promis
         await tx.insert(orderStatusHistoryTable).values({
           orderId: order.id,
           status: "refunded",
-          note: "Full payment refund confirmed by provider",
+          note: "Provider confirmed refunds equal this vendor order total",
           actorUserId: null,
         });
       }
       await tx.insert(auditLogsTable).values({
-        actorUserId: checkout.customerUserId,
-        action: "payment.refunded",
-        detail: `Full refund confirmed for checkout ${payment.checkoutId}`,
+        actorUserId: refundCase.decidedBy,
+        action: "refund.provider_confirmed",
+        detail: `Case ${refundCase.id}; refund transaction ${refundTransaction.id}`,
       });
       return;
     }

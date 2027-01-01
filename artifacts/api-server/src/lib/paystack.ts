@@ -42,6 +42,33 @@ export type VendorSplitShare = {
   deliveryFeeCents: number;
 };
 
+export type PolicyDrivenOrderSplit = {
+  storeId: number;
+  vendorSubaccountCode: string;
+  foodSubtotalCents: number;
+  commissionRateBps: number;
+  commissionCents: number;
+  fulfilmentMethod: "collection" | "delivery";
+  deliveryFeeCents: number;
+  deliveryAllocation?: {
+    responsibleParty: "vendor" | "delivery_partner" | "platform";
+    deliveryPartnerSubaccountCode?: string | null;
+    deliveryFeeCents: number;
+    coordinationFeeCents: number;
+    recipientAmountCents: number;
+  } | null;
+};
+
+export type PolicyDrivenOrderShare = {
+  storeId: number;
+  vendorShareCents: number;
+  commissionCents: number;
+  deliveryRecipientAmountCents: number;
+  deliveryResponsibleParty: "vendor" | "delivery_partner" | "platform" | null;
+  deliveryPartnerShareCents: number;
+  coordinationFeeCents: number;
+};
+
 export type DynamicSplitPayload = {
   type: "flat";
   bearer_type: "account";
@@ -279,4 +306,143 @@ export function calculateDynamicSplit(input: {
   };
 
   return { split, shares, platformCommissionCents, platformDeliveryFeesCents };
+}
+
+/** Builds a checkout split from immutable policy and per-order delivery snapshots. */
+export function calculatePolicyDrivenSplit(input: {
+  reference: string;
+  name: string;
+  checkoutTotalCents: number;
+  orders: PolicyDrivenOrderSplit[];
+}): {
+  split: DynamicSplitPayload;
+  orderShares: PolicyDrivenOrderShare[];
+  platformCommissionCents: number;
+  platformDeliveryFeesCents: number;
+  platformCoordinationFeesCents: number;
+  serviceFeeCents: 0;
+} {
+  if (!Number.isInteger(input.checkoutTotalCents) || input.checkoutTotalCents < 1) {
+    throw new Error("Checkout total must be a positive integer in cents");
+  }
+  if (!input.orders.length) throw new Error("Checkout must contain vendor orders");
+
+  const recipientShares = new Map<string, number>();
+  const orderShares: PolicyDrivenOrderShare[] = [];
+  const seenStores = new Set<number>();
+  let platformCommissionCents = 0;
+  let platformDeliveryFeesCents = 0;
+  let platformCoordinationFeesCents = 0;
+
+  const addRecipientShare = (code: string, cents: number) => {
+    if (!code.startsWith("ACCT_")) throw new Error("Every split recipient needs a supported subaccount");
+    if (cents < 0 || !Number.isInteger(cents)) throw new Error("Split amounts must be non-negative integer cents");
+    if (cents > 0) recipientShares.set(code, (recipientShares.get(code) ?? 0) + cents);
+  };
+
+  for (const order of input.orders) {
+    if (!Number.isInteger(order.storeId) || order.storeId < 1 || seenStores.has(order.storeId)) {
+      throw new Error("Each checkout must contain one order per store");
+    }
+    seenStores.add(order.storeId);
+    if (!Number.isInteger(order.foodSubtotalCents) || order.foodSubtotalCents < 0) {
+      throw new Error("Food subtotal must be a non-negative integer in cents");
+    }
+    if (!Number.isInteger(order.commissionRateBps) || order.commissionRateBps < 0 || order.commissionRateBps > 10000) {
+      throw new Error("Commission rate must be an approved value between 0 and 10000 basis points");
+    }
+    if (!Number.isInteger(order.deliveryFeeCents) || order.deliveryFeeCents < 0) {
+      throw new Error("Delivery fee must be a non-negative integer in cents");
+    }
+    if (!Number.isInteger(order.commissionCents) || order.commissionCents < 0
+      || order.commissionCents > order.foodSubtotalCents) {
+      throw new Error("Commission amount must be bounded by the food subtotal");
+    }
+    const calculatedCommission = Math.round(order.foodSubtotalCents * order.commissionRateBps / 10000);
+    if (calculatedCommission !== order.commissionCents) {
+      throw new Error("Stored commission does not match the approved rate");
+    }
+    if (!order.vendorSubaccountCode.startsWith("ACCT_")) {
+      throw new Error("Vendor has no verified Paystack subaccount");
+    }
+
+    let responsibleParty: PolicyDrivenOrderShare["deliveryResponsibleParty"] = null;
+    let deliveryRecipientAmountCents = 0;
+    let deliveryPartnerShareCents = 0;
+    let coordinationFeeCents = 0;
+    if (order.fulfilmentMethod === "collection") {
+      if (order.deliveryFeeCents !== 0 || order.deliveryAllocation) {
+        throw new Error("Collection orders cannot include delivery fees or delivery allocations");
+      }
+    } else {
+      const allocation = order.deliveryAllocation;
+      if (!allocation || allocation.deliveryFeeCents !== order.deliveryFeeCents) {
+        throw new Error("Delivery order has no matching responsibility and fee allocation");
+      }
+      if (!Number.isInteger(allocation.coordinationFeeCents)
+        || allocation.coordinationFeeCents < 0
+        || allocation.coordinationFeeCents > allocation.deliveryFeeCents
+        || allocation.recipientAmountCents !== allocation.deliveryFeeCents - allocation.coordinationFeeCents) {
+        throw new Error("Delivery fee allocation does not reconcile");
+      }
+      responsibleParty = allocation.responsibleParty;
+      coordinationFeeCents = allocation.coordinationFeeCents;
+      if (allocation.responsibleParty === "vendor") {
+        if (allocation.coordinationFeeCents !== 0) throw new Error("Vendor delivery cannot include a platform coordination fee");
+        deliveryRecipientAmountCents = allocation.recipientAmountCents;
+      } else if (allocation.responsibleParty === "platform") {
+        if (allocation.coordinationFeeCents !== 0) throw new Error("Platform delivery cannot include a partner coordination fee");
+        platformDeliveryFeesCents += allocation.recipientAmountCents;
+      } else {
+        const partnerCode = allocation.deliveryPartnerSubaccountCode;
+        if (!partnerCode || !partnerCode.startsWith("ACCT_")) {
+          throw new Error("Delivery partner settlement destination is missing or unsupported");
+        }
+        deliveryPartnerShareCents = allocation.recipientAmountCents;
+        platformCoordinationFeesCents += allocation.coordinationFeeCents;
+        addRecipientShare(partnerCode, deliveryPartnerShareCents);
+      }
+    }
+
+    platformCommissionCents += order.commissionCents;
+    const vendorShareCents = order.foodSubtotalCents - order.commissionCents + deliveryRecipientAmountCents;
+    addRecipientShare(order.vendorSubaccountCode, vendorShareCents);
+    orderShares.push({
+      storeId: order.storeId,
+      vendorShareCents,
+      commissionCents: order.commissionCents,
+      deliveryRecipientAmountCents,
+      deliveryResponsibleParty: responsibleParty,
+      deliveryPartnerShareCents,
+      coordinationFeeCents,
+    });
+  }
+
+  const platformShareCents = platformCommissionCents
+    + platformDeliveryFeesCents
+    + platformCoordinationFeesCents;
+  const splitTotal = [...recipientShares.values()].reduce((sum, amount) => sum + amount, 0)
+    + platformShareCents;
+  if (splitTotal !== input.checkoutTotalCents) {
+    throw new Error("Vendor, platform and delivery partner shares do not match the checkout total");
+  }
+  const subaccounts = [...recipientShares.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([subaccount, share]) => ({ subaccount, share }));
+  if (!subaccounts.length) throw new Error("At least one provider subaccount must receive a positive share");
+
+  return {
+    split: {
+      type: "flat",
+      bearer_type: "account",
+      name: input.name.slice(0, 120),
+      reference: input.reference,
+      subaccounts,
+    },
+    orderShares,
+    platformCommissionCents,
+    platformDeliveryFeesCents,
+    platformCoordinationFeesCents,
+    serviceFeeCents: 0,
+  };
 }

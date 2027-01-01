@@ -93,13 +93,15 @@ export const refundTransactionsTable = pgTable("refund_transactions", {
   provider: text("provider").notNull(),
   idempotencyKey: text("idempotency_key").notNull().unique(),
   providerReference: text("provider_reference").unique(),
+  providerEventHash: text("provider_event_hash").unique(),
   amountCents: integer("amount_cents").notNull(),
   status: refundTransactionStatusEnum("status").notNull().default("pending"),
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
-  index("refund_transactions_case_idx").on(table.caseId),
+  uniqueIndex("refund_transactions_case_unique_idx").on(table.caseId),
+  index("refund_transactions_payment_idx").on(table.paymentId, table.status),
   check("refund_transactions_amount_check", sql`${table.amountCents} > 0`),
 ]);
 
@@ -110,6 +112,7 @@ export const financialAdjustmentsTable = pgTable("financial_adjustments", {
   paymentId: integer("payment_id").notNull().references(() => paymentsTable.id),
   storeId: integer("store_id").references(() => storesTable.id),
   deliveryPartnerId: integer("delivery_partner_id").references(() => deliveryPartnersTable.id),
+  refundTransactionId: integer("refund_transaction_id").notNull().references(() => refundTransactionsTable.id),
   adjustmentType: financialAdjustmentTypeEnum("adjustment_type").notNull(),
   amountCents: integer("amount_cents").notNull(),
   reason: text("reason").notNull(),

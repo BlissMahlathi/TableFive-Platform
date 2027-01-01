@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateDynamicSplit } from "./paystack";
+import { calculateDynamicSplit, calculatePolicyDrivenSplit } from "./paystack";
 
 const vendorRows = [
   {
@@ -77,4 +77,109 @@ test("uses cent-accurate rounding and rejects missing subaccounts", () => {
       deliveryFeeCents: 0,
     }],
   }), /valid Paystack subaccount/);
+});
+
+test("policy-driven split reconciles vendor, platform, and delivery-partner recipients", () => {
+  const result = calculatePolicyDrivenSplit({
+    reference: "checkout-policy-test",
+    name: "TableFive policy test",
+    checkoutTotalCents: 37_200,
+    orders: [
+      {
+        storeId: 1,
+        vendorSubaccountCode: "ACCT_vendor_one",
+        foodSubtotalCents: 10_000,
+        commissionRateBps: 1_000,
+        commissionCents: 1_000,
+        fulfilmentMethod: "delivery",
+        deliveryFeeCents: 500,
+        deliveryAllocation: {
+          responsibleParty: "vendor",
+          deliveryFeeCents: 500,
+          coordinationFeeCents: 0,
+          recipientAmountCents: 500,
+        },
+      },
+      {
+        storeId: 2,
+        vendorSubaccountCode: "ACCT_vendor_two",
+        foodSubtotalCents: 20_000,
+        commissionRateBps: 1_000,
+        commissionCents: 2_000,
+        fulfilmentMethod: "delivery",
+        deliveryFeeCents: 700,
+        deliveryAllocation: {
+          responsibleParty: "platform",
+          deliveryFeeCents: 700,
+          coordinationFeeCents: 0,
+          recipientAmountCents: 700,
+        },
+      },
+      {
+        storeId: 3,
+        vendorSubaccountCode: "ACCT_vendor_three",
+        foodSubtotalCents: 5_000,
+        commissionRateBps: 1_000,
+        commissionCents: 500,
+        fulfilmentMethod: "delivery",
+        deliveryFeeCents: 1_000,
+        deliveryAllocation: {
+          responsibleParty: "delivery_partner",
+          deliveryPartnerSubaccountCode: "ACCT_delivery_partner",
+          deliveryFeeCents: 1_000,
+          coordinationFeeCents: 100,
+          recipientAmountCents: 900,
+        },
+      },
+    ],
+  });
+
+  assert.equal(result.platformCommissionCents, 3_500);
+  assert.equal(result.platformDeliveryFeesCents, 700);
+  assert.equal(result.platformCoordinationFeesCents, 100);
+  assert.equal(result.orderShares[0]?.vendorShareCents, 9_500);
+  assert.equal(result.orderShares[2]?.deliveryPartnerShareCents, 900);
+  assert.deepEqual(result.split.subaccounts.map((item) => item.share), [900, 9_500, 4_500, 18_000]);
+  assert.equal(
+    result.split.subaccounts.reduce((sum, item) => sum + item.share, 0)
+      + result.platformCommissionCents
+      + result.platformDeliveryFeesCents
+      + result.platformCoordinationFeesCents,
+    37_200,
+  );
+});
+
+test("policy-driven split rejects unknown delivery recipients and collection fees", () => {
+  const baseOrder = {
+    storeId: 1,
+    vendorSubaccountCode: "ACCT_vendor",
+    foodSubtotalCents: 10_000,
+    commissionRateBps: 1_000,
+    commissionCents: 1_000,
+    fulfilmentMethod: "delivery" as const,
+    deliveryFeeCents: 1_000,
+    deliveryAllocation: {
+      responsibleParty: "delivery_partner" as const,
+      deliveryFeeCents: 1_000,
+      coordinationFeeCents: 100,
+      recipientAmountCents: 900,
+    },
+  };
+
+  assert.throws(() => calculatePolicyDrivenSplit({
+    reference: "missing-partner",
+    name: "Missing partner",
+    checkoutTotalCents: 11_000,
+    orders: [baseOrder],
+  }), /settlement destination is missing/);
+
+  assert.throws(() => calculatePolicyDrivenSplit({
+    reference: "collection-fee",
+    name: "Collection fee",
+    checkoutTotalCents: 11_000,
+    orders: [{
+      ...baseOrder,
+      fulfilmentMethod: "collection",
+    }],
+  }), /Collection orders cannot include delivery fees/);
 });

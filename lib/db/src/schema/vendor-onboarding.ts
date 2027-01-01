@@ -13,7 +13,7 @@ export const vendorPayoutAccountsTable = pgTable("vendor_payout_accounts", {
   provider: text("provider").notNull().default("paystack"),
   providerReference: text("provider_reference").notNull().unique(),
   status: vendorPayoutStatusEnum("status").notNull().default("pending_verification"),
-  accountHolderName: text("account_holder_name").notNull(),
+  accountHolderName: text("account_holder_name"),
   accountHolderVerifiedAt: timestamp("account_holder_verified_at", { withTimezone: true }),
   reviewMessage: text("review_message"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -13,7 +13,8 @@ export interface VendorPayoutAccount {
   provider: string;
   hasSubaccount: boolean;
   status: VendorPayoutStatus;
-  accountHolderName: string;
+  /** @nullable */
+  accountHolderName: string | null;
   /** @nullable */
   accountHolderVerifiedAt: Date | null;
   /** @nullable */

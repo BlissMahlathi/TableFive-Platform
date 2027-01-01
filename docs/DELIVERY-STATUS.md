@@ -8,7 +8,7 @@ This tracks the supplied master requirements against the current repository. “
 
 ## Phase 2 — Vendor onboarding
 
-**In progress.** Customers can resume server-saved guided drafts, submit business/contact/location/operations details, accept vendor terms, upload verification documents for admin-configured requirements (stored privately in Cloudflare R2), view review status and notes, and resubmit after `info_required` or `rejected`. Admins can configure document requirements/retention, inspect/review/download uploaded documents, request information, decline, or approve; approval creates a store in setup and grants vendor access in one transaction. Approved vendors can complete their menu and operational profile. Payout state uses `vendor_payout_accounts`; the banking UI calls generated bank-list, validation, and setup endpoints, but the form stays disabled until written settlement confirmation and the commercial rules are configured. Admin verification requires a validated provider subaccount and the same settlement gate. The six existing active stores remain publicly listed without fabricated payout rows, while cart and checkout actions pause until payout verification is recorded. Missing: written Paystack confirmation, commission/delivery/refund decisions, migration review, and end-to-end workflow coverage.
+**In progress.** Customers can resume server-saved guided drafts, submit business/contact/location/operations details, accept vendor terms, upload verification documents for admin-configured requirements (stored privately in Cloudflare R2), view review status and notes, and resubmit after `info_required` or `rejected`. Admins can configure document requirements/retention, inspect/review/download uploaded documents, request information, decline, or approve; approval creates a store in setup and grants vendor access in one transaction. Approved vendors can complete their menu and operational profile. Payout state uses `vendor_payout_accounts`; the banking UI calls generated bank-list, validation, and setup endpoints, but the form stays disabled until written settlement confirmation and the commercial rules are configured. Admin verification requires a validated provider subaccount and the same settlement gate. The six existing active stores remain publicly listed without fabricated payout rows, while cart and checkout actions pause until the gate is explicitly approved. New admin commission/delivery policy controls and case-based refund review are implemented behind an unapplied additive migration. Missing: written Paystack confirmation, an agreed commission rate and settlement policy, migration review/application approval, and end-to-end workflow coverage.
 
 ## Phase 3 — Food management
 
@@ -20,11 +20,11 @@ This tracks the supplied master requirements against the current repository. “
 
 ## Phase 5 — Orders and payments
 
-**In progress.** Multi-vendor checkout (`POST /api/checkout`) creates one parent checkout and separate vendor orders with immutable item/modifier snapshots and timestamped status history. Customer order tracking (`/orders`), vendor order queue with validated lifecycle transitions, and admin global order monitoring are implemented. Paystack transaction initialization now sends a server-calculated flat split, but fails closed until provider and commercial settlement gates are configured; repeated initialization uses the persisted authorization URL rather than starting another provider transaction. No live Paystack operation was performed. Missing: written provider confirmation, refund/reversal reconciliation, sandbox verification, and delivery partner assignment.
+**In progress.** Multi-vendor checkout (`POST /api/checkout`) implements one parent checkout and separate vendor orders with immutable item/modifier snapshots and timestamped status history. The new flow snapshots commission and delivery responsibility and calculates a per-vendor flat split, but cart/checkout and Paystack initialization remain disabled until settlement approval; the live database also lacks the draft migration's new financial tables. Customer/vendor/admin refund casework and strict case-linked webhook reconciliation are implemented without a refund API call or automatic vendor charge. No live Paystack operation was performed. Missing: written provider confirmation, an agreed commission rate and settlement policy, exact provider refund-ID validation, migration review/application approval, sandbox verification, and full end-to-end tests.
 
 ## Phase 6 — Administration
 
-**Partial.** Admin overview, user role management, vendor application review, payout review, onboarding readiness queue, store suspension/reactivation, and audit log exist. Missing: global category/product moderation, order operations, financial reports, delivery monitoring, configuration and export tools.
+**Partial.** Admin overview, user role management, vendor application review, payout review, onboarding readiness queue, store suspension/reactivation, audit log, versioned commission drafts, delivery responsibility controls, and refund case decisions exist. Financial-policy controls require the unapplied additive migration. Missing: global category/product moderation, order operations, financial reports, delivery monitoring, configuration and export tools.
 
 ## Phase 7 — Advanced functionality
 
@@ -36,7 +36,7 @@ This tracks the supplied master requirements against the current repository. “
 
 ## Phase 9 — Production readiness
 
-**In progress.** Security headers, API rate limiting, 31 unit tests, and [`docs/COMPLIANCE-AND-LAUNCH.md`](COMPLIANCE-AND-LAUNCH.md) are in place. Missing: E2E workflow tests, verified live payment callbacks, backups and restore drills, and formal legal compliance review.
+**In progress.** Security headers, API rate limiting, unit coverage, and [`docs/COMPLIANCE-AND-LAUNCH.md`](COMPLIANCE-AND-LAUNCH.md) are in place. Missing: end-to-end workflow tests, verified sandbox payment/refund callbacks, backups and restore drills, migration approval, and formal legal compliance review.
 
 ## Current security decisions
 

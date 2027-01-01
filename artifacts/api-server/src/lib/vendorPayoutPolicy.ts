@@ -10,27 +10,13 @@ export type BankAccountSubmission = {
   documentNumber?: string;
 };
 
-export function configuredVendorCommissionRate(): number | null {
-  const raw = process.env.TABLEFIVE_VENDOR_COMMISSION_PERCENT;
-  if (!raw?.trim()) return null;
-  const rate = Number(raw);
-  return Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : null;
-}
-
-/** Provider money movement stays off until each operational decision is explicit. */
+/** Provider money movement stays off until the unconfirmed provider path is approved. */
 export function vendorPayoutOperationsEnabled(): boolean {
-  // There is not yet a database-backed admin policy, per-order delivery
-  // responsibility, or cause-based refund ledger. Environment flags alone
-  // must not enable real vendor payouts.
-  const financialPolicyModelImplemented = false;
-  return financialPolicyModelImplemented
-    && process.env.TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED === "true"
-    && process.env.TABLEFIVE_PAYSTACK_SETTLEMENT_CONFIRMED === "true"
-    && process.env.TABLEFIVE_SPLIT_SETTLEMENT_ENABLED === "true"
-    && ["platform", "vendors", "manual"].includes(process.env.TABLEFIVE_REFUND_ALLOCATION ?? "")
-    && (process.env.TABLEFIVE_DELIVERY_FEE_ALLOCATION === "platform"
-      || process.env.TABLEFIVE_DELIVERY_FEE_ALLOCATION === "vendors")
-    && configuredVendorCommissionRate() !== null;
+  // No written Paystack confirmation or complete provider refund-reconciliation
+  // path is recorded yet. Environment values cannot authorize financial flows.
+  const southAfricanSettlementApproved = false;
+  const providerRefundReconciliationReady = false;
+  return southAfricanSettlementApproved && providerRefundReconciliationReady;
 }
 
 export function normalizeBankAccountSubmission(raw: unknown): BankAccountSubmission | string {

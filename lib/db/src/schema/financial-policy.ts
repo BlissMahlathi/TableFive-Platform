@@ -39,8 +39,8 @@ export const vendorCommissionOverridesTable = pgTable("vendor_commission_overrid
   storeId: integer("store_id").notNull().references(() => storesTable.id),
   commissionRateBps: integer("commission_rate_bps").notNull(),
   agreementReference: text("agreement_reference").notNull(),
-  approvedBy: uuid("approved_by").notNull().references(() => usersTable.id),
-  effectiveAt: timestamp("effective_at", { withTimezone: true }).notNull(),
+  approvedBy: uuid("approved_by").references(() => usersTable.id),
+  effectiveAt: timestamp("effective_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("vendor_commission_override_policy_store_idx").on(table.policyVersionId, table.storeId),

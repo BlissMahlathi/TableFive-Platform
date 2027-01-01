@@ -93,14 +93,44 @@ CREATE UNIQUE INDEX financial_policy_single_active_idx
   ON financial_policy_versions(status)
   WHERE status = 'active';
 
+-- The connected payout table has only its canonical ID/provider/reference/status
+-- columns. Add the workflow metadata expected by the application without
+-- inferring any verification state or fabricating rows for existing stores.
+ALTER TABLE vendor_payout_accounts
+  ADD COLUMN IF NOT EXISTS account_holder_name text,
+  ADD COLUMN IF NOT EXISTS account_holder_verified_at timestamptz,
+  ADD COLUMN IF NOT EXISTS review_message text,
+  ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+CREATE INDEX IF NOT EXISTS vendor_payout_accounts_status_idx
+  ON vendor_payout_accounts(status);
+
+-- Existing checkouts and orders keep their original values. New checkout
+-- snapshots retain the policy and rates used to calculate their split.
+ALTER TABLE checkouts
+  ADD COLUMN financial_policy_version_id integer
+  REFERENCES financial_policy_versions(id);
+
+ALTER TABLE orders
+  ADD COLUMN commission_rate_bps integer,
+  ADD COLUMN commission_cents integer,
+  ADD CONSTRAINT orders_commission_snapshot_check
+    CHECK (
+      (commission_rate_bps IS NULL AND commission_cents IS NULL)
+      OR (
+        commission_rate_bps BETWEEN 0 AND 10000
+        AND commission_cents BETWEEN 0 AND subtotal_cents
+      )
+    );
+
 CREATE TABLE vendor_commission_overrides (
   id serial PRIMARY KEY,
   policy_version_id integer NOT NULL REFERENCES financial_policy_versions(id),
   store_id integer NOT NULL REFERENCES stores(id),
   commission_rate_bps integer NOT NULL,
   agreement_reference text NOT NULL,
-  approved_by uuid NOT NULL REFERENCES users(id),
-  effective_at timestamptz NOT NULL,
+  approved_by uuid REFERENCES users(id),
+  effective_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT vendor_commission_override_policy_store_idx
     UNIQUE (policy_version_id, store_id),
@@ -220,6 +250,7 @@ CREATE TABLE refund_transactions (
   provider text NOT NULL,
   idempotency_key text NOT NULL UNIQUE,
   provider_reference text UNIQUE,
+  provider_event_hash text UNIQUE,
   amount_cents integer NOT NULL,
   status refund_transaction_status NOT NULL DEFAULT 'pending',
   confirmed_at timestamptz,
@@ -227,7 +258,8 @@ CREATE TABLE refund_transactions (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT refund_transactions_amount_check CHECK (amount_cents > 0)
 );
-CREATE INDEX refund_transactions_case_idx ON refund_transactions(case_id);
+CREATE UNIQUE INDEX refund_transactions_case_unique_idx ON refund_transactions(case_id);
+CREATE INDEX refund_transactions_payment_idx ON refund_transactions(payment_id, status);
 
 CREATE TABLE financial_adjustments (
   id serial PRIMARY KEY,
@@ -236,6 +268,7 @@ CREATE TABLE financial_adjustments (
   payment_id integer NOT NULL REFERENCES payments(id),
   store_id integer REFERENCES stores(id),
   delivery_partner_id integer REFERENCES delivery_partners(id),
+  refund_transaction_id integer NOT NULL REFERENCES refund_transactions(id),
   adjustment_type financial_adjustment_type NOT NULL,
   amount_cents integer NOT NULL,
   reason text NOT NULL,
@@ -282,5 +315,80 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER financial_policy_version_immutable
   BEFORE UPDATE ON financial_policy_versions
   FOR EACH ROW EXECUTE FUNCTION protect_published_financial_policy();
+
+CREATE FUNCTION protect_published_vendor_commission_override()
+RETURNS trigger AS $$
+DECLARE
+  old_version_status financial_policy_status;
+  new_version_status financial_policy_status;
+BEGIN
+  SELECT status INTO old_version_status
+    FROM financial_policy_versions
+    WHERE id = OLD.policy_version_id;
+  IF TG_OP = 'UPDATE' THEN
+    SELECT status INTO new_version_status
+      FROM financial_policy_versions
+      WHERE id = NEW.policy_version_id;
+  ELSE
+    new_version_status := old_version_status;
+  END IF;
+  IF old_version_status IS DISTINCT FROM 'draft'
+    OR new_version_status IS DISTINCT FROM 'draft' THEN
+    RAISE EXCEPTION 'Published vendor commission overrides are immutable';
+  END IF;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER vendor_commission_override_immutable
+  BEFORE UPDATE OR DELETE ON vendor_commission_overrides
+  FOR EACH ROW EXECUTE FUNCTION protect_published_vendor_commission_override();
+
+CREATE FUNCTION protect_checkout_financial_snapshot()
+RETURNS trigger AS $$
+BEGIN
+  IF OLD.financial_policy_version_id IS NOT NULL
+    AND NEW.financial_policy_version_id IS DISTINCT FROM OLD.financial_policy_version_id THEN
+    RAISE EXCEPTION 'Checkout financial policy snapshots are immutable';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER checkout_financial_snapshot_immutable
+  BEFORE UPDATE ON checkouts
+  FOR EACH ROW EXECUTE FUNCTION protect_checkout_financial_snapshot();
+
+CREATE FUNCTION protect_order_commission_snapshot()
+RETURNS trigger AS $$
+BEGIN
+  IF OLD.commission_rate_bps IS NOT NULL
+    AND (
+      NEW.commission_rate_bps IS DISTINCT FROM OLD.commission_rate_bps
+      OR NEW.commission_cents IS DISTINCT FROM OLD.commission_cents
+    ) THEN
+    RAISE EXCEPTION 'Order commission snapshots are immutable';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER order_commission_snapshot_immutable
+  BEFORE UPDATE ON orders
+  FOR EACH ROW EXECUTE FUNCTION protect_order_commission_snapshot();
+
+CREATE FUNCTION protect_order_delivery_allocation()
+RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'Order delivery allocations are immutable';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER order_delivery_allocation_immutable
+  BEFORE UPDATE OR DELETE ON order_delivery_allocations
+  FOR EACH ROW EXECUTE FUNCTION protect_order_delivery_allocation();
 
 COMMIT;

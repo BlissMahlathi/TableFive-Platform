@@ -778,16 +778,34 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RefundCase" }
         "409": { description: Case cannot be changed in its current state, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
-  /admin/refund-cases/{caseId}/evidence/{evidenceId}/download:
+  /admin/refund-cases/{caseId}/refund-processing:
+    post:
+      operationId: recordRefundForManualProviderProcessing
+      tags: [admin]
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ManualRefundProcessingInput" }
+      responses:
+        "201":
+          description: Idempotent refund record for separate manual provider processing; no provider API is called
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefundProcessingRecord" }
+        "409": { description: Case is not approved or the amount does not reconcile, content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+  /refund-cases/{caseId}/evidence/{evidenceId}/download:
     get:
       operationId: downloadRefundCaseEvidence
-      tags: [admin]
+      tags: [orders]
       parameters:
         - { name: caseId, in: path, required: true, schema: { type: integer } }
         - { name: evidenceId, in: path, required: true, schema: { type: integer } }
       responses:
         "200":
-          description: Private refund evidence download for administrators
+          description: Private evidence download for the case participants and administrators
           content:
             application/octet-stream:
               schema: { $ref: "#/components/schemas/RefundEvidenceBinary" }
@@ -1257,7 +1275,7 @@ components:
         provider: { type: string }
         hasSubaccount: { type: boolean }
         status: { $ref: "#/components/schemas/VendorPayoutStatus" }
-        accountHolderName: { type: string }
+        accountHolderName: { type: ["string", "null"] }
         accountHolderVerifiedAt: { type: ["string", "null"], format: date-time }
         reviewMessage: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
@@ -1516,7 +1534,7 @@ components:
       enum: [draft, active, retired]
     FinancialPolicy:
       type: object
-      required: [id, status, commissionRateBps, changeReason, createdBy, approvedBy, effectiveAt, approvedAt, createdAt]
+      required: [id, status, commissionRateBps, changeReason, createdBy, approvedBy, effectiveAt, approvedAt, createdAt, vendorOverrides]
       properties:
         id: { type: integer }
         status: { $ref: "#/components/schemas/FinancialPolicyStatus" }
@@ -1527,12 +1545,30 @@ components:
         effectiveAt: { type: ["string", "null"], format: date-time }
         approvedAt: { type: ["string", "null"], format: date-time }
         createdAt: { type: string, format: date-time }
+        vendorOverrides: { type: array, items: { $ref: "#/components/schemas/VendorCommissionOverride" } }
     FinancialPolicyDraftInput:
       type: object
-      required: [commissionRateBps, changeReason]
+      required: [commissionRateBps, changeReason, vendorOverrides]
       properties:
         commissionRateBps: { type: ["integer", "null"], minimum: 0, maximum: 10000 }
         changeReason: { type: string, minLength: 8, maxLength: 1000 }
+        vendorOverrides: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/VendorCommissionOverrideInput" } }
+    VendorCommissionOverrideInput:
+      type: object
+      required: [storeId, commissionRateBps, agreementReference]
+      properties:
+        storeId: { type: integer, minimum: 1 }
+        commissionRateBps: { type: integer, minimum: 0, maximum: 10000 }
+        agreementReference: { type: string, minLength: 3, maxLength: 300 }
+    VendorCommissionOverride:
+      allOf:
+        - $ref: "#/components/schemas/VendorCommissionOverrideInput"
+        - type: object
+          required: [storeName, approvedBy, effectiveAt]
+          properties:
+            storeName: { type: string }
+            approvedBy: { type: ["string", "null"], format: uuid }
+            effectiveAt: { type: ["string", "null"], format: date-time }
     FinancialPolicyActivationInput:
       type: object
       required: [effectiveAt]
@@ -1567,16 +1603,18 @@ components:
         deliveryPartnerId: { type: ["integer", "null"] }
         coordinationFeeCents: { type: ["integer", "null"], minimum: 0 }
     StoreDeliveryPolicy:
-      allOf:
-        - $ref: "#/components/schemas/StoreDeliveryPolicyInput"
-        - type: object
-          required: [id, storeId, storeName, effectiveAt, updatedAt]
-          properties:
-            id: { type: integer }
-            storeId: { type: integer }
-            storeName: { type: string }
-            effectiveAt: { type: string, format: date-time }
-            updatedAt: { type: string, format: date-time }
+      type: object
+      required: [id, storeId, storeName, offersDelivery, responsibleParty, deliveryPartnerId, coordinationFeeCents, effectiveAt, updatedAt]
+      properties:
+        id: { type: ["integer", "null"] }
+        storeId: { type: integer }
+        storeName: { type: string }
+        offersDelivery: { type: boolean }
+        responsibleParty: { oneOf: [{ $ref: "#/components/schemas/DeliveryResponsibleParty" }, { type: "null" }] }
+        deliveryPartnerId: { type: ["integer", "null"] }
+        coordinationFeeCents: { type: ["integer", "null"], minimum: 0 }
+        effectiveAt: { type: ["string", "null"], format: date-time }
+        updatedAt: { type: ["string", "null"], format: date-time }
     RefundCaseStatus:
       type: string
       enum: [submitted, awaiting_vendor, under_review, approved, rejected, refund_pending, refunded, escalated, closed]
@@ -1649,3 +1687,22 @@ components:
         responsibility: { $ref: "#/components/schemas/RefundResponsibility" }
         approvedAmountCents: { type: ["integer", "null"], minimum: 0 }
         decisionNote: { type: string, minLength: 8, maxLength: 2000 }
+    ManualRefundProcessingInput:
+      type: object
+      required: [confirmManualProviderProcessing]
+      properties:
+        confirmManualProviderProcessing:
+          type: boolean
+          description: Administrator confirms that this record only queues a manual provider action; the API does not call Paystack.
+    RefundProcessingRecord:
+      type: object
+      required: [id, caseId, amountCents, status, createdAt]
+      properties:
+        id: { type: integer }
+        caseId: { type: integer }
+        amountCents: { type: integer, minimum: 1 }
+        status: { $ref: "#/components/schemas/RefundTransactionStatus" }
+        createdAt: { type: string, format: date-time }
+    RefundTransactionStatus:
+      type: string
+      enum: [pending, succeeded, failed, needs_reconciliation]

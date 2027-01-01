@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, jsonb, pgEnum, pgTable, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { productsTable, storesTable } from "./catalog";
+import { financialPolicyVersionsTable } from "./financial-policy";
 import { usersTable } from "./users";
 
 export const orderStatusEnum = pgEnum("order_status", [
@@ -37,6 +38,10 @@ export const checkoutsTable = pgTable("checkouts", {
   currency: text("currency").notNull().default("ZAR"),
   status: checkoutStatusEnum("status").notNull().default("pending"),
   paymentProvider: text("payment_provider").notNull().default("paystack"),
+  // New checkouts snapshot the administrator-approved commission policy.
+  // Nullable for historical rows that predate the financial policy rollout.
+  financialPolicyVersionId: integer("financial_policy_version_id")
+    .references(() => financialPolicyVersionsTable.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
@@ -60,6 +65,9 @@ export const ordersTable = pgTable("orders", {
   runnerName: text("runner_name"),
   runnerPhone: text("runner_phone"),
   subtotalCents: integer("subtotal_cents").notNull(),
+  // Applied policy values are immutable snapshots for this vendor order.
+  commissionRateBps: integer("commission_rate_bps"),
+  commissionCents: integer("commission_cents"),
   deliveryFeeCents: integer("delivery_fee_cents").notNull().default(0),
   totalCents: integer("total_cents").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -68,6 +76,7 @@ export const ordersTable = pgTable("orders", {
   index("orders_store_idx").on(t.storeId),
   index("orders_customer_idx").on(t.customerUserId),
   index("orders_checkout_idx").on(t.checkoutId),
+  check("orders_commission_snapshot_check", sql`(${t.commissionRateBps} IS NULL AND ${t.commissionCents} IS NULL) OR (${t.commissionRateBps} BETWEEN 0 AND 10000 AND ${t.commissionCents} BETWEEN 0 AND ${t.subtotalCents})`),
   check("orders_amounts_check", sql`${t.subtotalCents} >= 0 AND ${t.deliveryFeeCents} >= 0 AND ${t.totalCents} >= 0`),
 ]);
 

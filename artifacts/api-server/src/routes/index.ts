@@ -11,6 +11,8 @@ import engagementRouter from "./engagement";
 import vendorOnboardingRouter from "./vendor-onboarding";
 import vendorPayoutRouter from "./vendor-payout";
 import analyticsRouter from "./analytics";
+import financialPolicyRouter from "./financial-policy";
+import refundCasesRouter from "./refund-cases";
 
 const router: IRouter = Router();
 
@@ -26,5 +28,7 @@ router.use(engagementRouter);
 router.use(vendorOnboardingRouter);
 router.use(vendorPayoutRouter);
 router.use(analyticsRouter);
+router.use(financialPolicyRouter);
+router.use(refundCasesRouter);
 
 export default router;

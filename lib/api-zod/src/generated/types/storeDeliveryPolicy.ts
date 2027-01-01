@@ -5,12 +5,24 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { StoreDeliveryPolicyInput } from './storeDeliveryPolicyInput';
+import type { DeliveryResponsibleParty } from './deliveryResponsibleParty';
 
-export type StoreDeliveryPolicy = StoreDeliveryPolicyInput & {
-  id: number;
+export interface StoreDeliveryPolicy {
+  /** @nullable */
+  id: number | null;
   storeId: number;
   storeName: string;
-  effectiveAt: Date;
-  updatedAt: Date;
-};
+  offersDelivery: boolean;
+  responsibleParty: DeliveryResponsibleParty | null;
+  /** @nullable */
+  deliveryPartnerId: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  coordinationFeeCents: number | null;
+  /** @nullable */
+  effectiveAt: Date | null;
+  /** @nullable */
+  updatedAt: Date | null;
+}

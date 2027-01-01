@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FinancialPolicyStatus } from './financialPolicyStatus';
+import type { VendorCommissionOverride } from './vendorCommissionOverride';
 
 export interface FinancialPolicy {
   id: number;
@@ -26,4 +27,5 @@ export interface FinancialPolicy {
   /** @nullable */
   approvedAt: Date | null;
   createdAt: Date;
+  vendorOverrides: VendorCommissionOverride[];
 }
