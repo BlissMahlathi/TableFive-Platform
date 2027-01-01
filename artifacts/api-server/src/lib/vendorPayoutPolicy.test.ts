@@ -35,7 +35,7 @@ function withConfiguredSettlement(run: () => void) {
   }
 }
 
-test("vendors can sell only when approved, active, and backed by a verified subaccount", () => {
+test("vendors remain unable to sell until the finance policy model is implemented", () => {
   const store = { status: "approved", setupStatus: "active" };
   assert.equal(vendorCanSell(store), false);
   withConfiguredSettlement(() => {
@@ -50,7 +50,7 @@ test("vendors can sell only when approved, active, and backed by a verified suba
     assert.equal(vendorCanSell(store, {
       status: "verified",
       providerReference: "ACCT_verified",
-    }), true);
+    }), false);
     assert.equal(vendorCanSell({ ...store, setupStatus: "in_progress" }, {
       status: "verified",
       providerReference: "ACCT_verified",
@@ -92,12 +92,12 @@ test("bank input validation rejects malformed details and normalizes account num
   }
 });
 
-test("settlement setup remains disabled until every required configuration is explicit", () => {
+test("environment flags cannot enable payout operations before the finance policy model exists", () => {
   const original = Object.fromEntries(gateVariables.map((key) => [key, process.env[key]]));
   for (const key of gateVariables) delete process.env[key];
   try {
     assert.equal(vendorPayoutOperationsEnabled(), false);
-    withConfiguredSettlement(() => assert.equal(vendorPayoutOperationsEnabled(), true));
+    withConfiguredSettlement(() => assert.equal(vendorPayoutOperationsEnabled(), false));
     process.env.TABLEFIVE_VENDOR_COMMISSION_PERCENT = "not-a-rate";
     assert.equal(vendorPayoutOperationsEnabled(), false);
   } finally {

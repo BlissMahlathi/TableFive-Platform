@@ -14,7 +14,15 @@ The `stores` payout fields expected by the previous `vendor-payout.ts` implement
 
 ## Settlement gates
 
-The selected design is subaccount split per checkout. This records the intended model only; it does not establish Paystack approval or operational capability for South African marketplace settlement. Vendor subaccount setup, payout approval, and Paystack transaction initialization stay disabled unless the operator explicitly configures all of the following server-side:
+The selected design is subaccount split per checkout. This records the intended model only; it does not establish Paystack approval or operational capability for South African marketplace settlement. A hard code gate currently keeps vendor subaccount setup, payout approval, and Paystack transaction initialization disabled because the database-backed, administrator-controlled financial policy does not exist yet.
+
+The recommended 10% starting commission is not an approved business decision. Do not treat the old migration default or a workspace environment value as an active commission. Commission must be administrator-controlled, auditable, and documented before real payouts.
+
+Delivery fees must go to the party responsible for each delivery. The current schema does not identify whether a vendor, TableFive, or a delivery partner is responsible per order, so the current global `platform`/`vendors` allocation is insufficient and must not enable checkout.
+
+Refunds and disputes should be handled centrally by TableFive, with financial responsibility determined after investigation. The supplied recommendation calls for partial refunds against the original payment, admin decisions, immutable history, and records for vendor liabilities and commission adjustments. Those workflows and a financial-adjustment ledger are not implemented. Allocation of unrecovered payment-processing fees remains unresolved.
+
+The current environment settings are not sufficient to enable settlement:
 
 - `TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED=true`
 - `TABLEFIVE_PAYSTACK_SETTLEMENT_CONFIRMED=true` after written provider confirmation
@@ -23,12 +31,12 @@ The selected design is subaccount split per checkout. This records the intended 
 - `TABLEFIVE_DELIVERY_FEE_ALLOCATION=platform` or `vendors`
 - `TABLEFIVE_VENDOR_COMMISSION_PERCENT` between 0 and 100
 
-Do not set these values from a local `.env` assumption. Use the workspace's environment configuration, and do not place provider credentials in frontend code.
+Do not set these values to enable real payouts. The current policy implementation does not provide administrator-managed commission, per-order delivery responsibility, or cause-based refund allocation. Do not infer a configured commission from a local `.env` file.
 
 ## Current behavior and remaining approval
 
 The vendor UI calls the generated bank-list, validate-account, and setup endpoints. It only displays the bank form when the server reports payout setup enabled. The admin review queue uses the same payout table and cannot approve an account unless a validated Paystack subaccount exists and the settlement gates are ready.
 
-The checkout creation flow now groups orders by store and calculates a server-side flat split from each vendor's food subtotal, commission, subaccount, and configured delivery-fee allocation. The split allocation is stored with the payment initialization metadata for reconciliation. Repeated initialization returns the saved authorization URL; an uncertain provider response requires manual reconciliation instead of another provider call.
+The checkout creation flow groups orders by store. The split calculation is a gated prototype: it uses food subtotals, a configured commission, and one global delivery-fee allocation, which does not meet the required per-order responsibility rules. The allocation is stored with payment initialization metadata. Repeated initialization returns the saved authorization URL; an uncertain provider response requires manual reconciliation instead of another provider call.
 
 No live Paystack API calls or database writes were executed. Confirm Paystack's supported South African settlement structure and agree commission, delivery-fee, refund, and dispute handling before enabling the gates. Full end-to-end tests still need a provider sandbox and a disposable test database.

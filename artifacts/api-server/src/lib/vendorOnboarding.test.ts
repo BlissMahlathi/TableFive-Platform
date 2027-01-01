@@ -73,7 +73,7 @@ test("merges partial drafts without exposing the raw draft JSON", () => {
   assert.equal("draftData" in result, false);
 });
 
-test("builds a complete readiness checklist only when every requirement is met", () => {
+test("does not report payout readiness before the finance policy model exists", () => {
   const gateKeys = [
     "TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED",
     "TABLEFIVE_PAYSTACK_SETTLEMENT_CONFIRMED",
@@ -112,7 +112,7 @@ test("builds a complete readiness checklist only when every requirement is met",
   const application = { termsAcceptedAt: new Date() } as ApplicationRow;
   const payout = { status: "verified", providerReference: "ACCT_test" } as PayoutRow;
   const complete = buildOnboardingChecklist(store, application, [{ isPublished: true, isAvailable: true }], payout);
-  assert.deepEqual(complete.missing, []);
+  assert.deepEqual(complete.missing, ["Complete payout verification"]);
   const incomplete = buildOnboardingChecklist(store, application, [], undefined);
   assert.deepEqual(incomplete.missing, ["Publish at least one available dish", "Complete payout verification"]);
   } finally {

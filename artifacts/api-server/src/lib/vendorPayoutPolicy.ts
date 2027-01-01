@@ -19,7 +19,12 @@ export function configuredVendorCommissionRate(): number | null {
 
 /** Provider money movement stays off until each operational decision is explicit. */
 export function vendorPayoutOperationsEnabled(): boolean {
-  return process.env.TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED === "true"
+  // There is not yet a database-backed admin policy, per-order delivery
+  // responsibility, or cause-based refund ledger. Environment flags alone
+  // must not enable real vendor payouts.
+  const financialPolicyModelImplemented = false;
+  return financialPolicyModelImplemented
+    && process.env.TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED === "true"
     && process.env.TABLEFIVE_PAYSTACK_SETTLEMENT_CONFIRMED === "true"
     && process.env.TABLEFIVE_SPLIT_SETTLEMENT_ENABLED === "true"
     && ["platform", "vendors", "manual"].includes(process.env.TABLEFIVE_REFUND_ALLOCATION ?? "")
