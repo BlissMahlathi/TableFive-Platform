@@ -476,21 +476,62 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/VendorOnboardingState" }
-  /vendor/payout/verification:
+  /vendor/payout/banks:
+    get:
+      operationId: getVendorPayoutBanks
+      tags: [vendor]
+      responses:
+        "200":
+          description: South African payout banks available for setup
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorPayoutBanks" }
+        "503":
+          description: Payout setup is disabled until settlement configuration is approved
+  /vendor/payout:
+    get:
+      operationId: getVendorPayout
+      tags: [vendor]
+      responses:
+        "200":
+          description: Current vendor payout setup state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorPayoutSetupState" }
+  /vendor/payout/validate-account:
     post:
-      operationId: requestVendorPayoutVerification
+      operationId: validateVendorPayoutAccount
       tags: [vendor]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/VendorPayoutVerificationInput" }
+            schema: { $ref: "#/components/schemas/VendorBankAccountInput" }
       responses:
         "200":
-          description: Payout verification requested
+          description: Bank account validation result
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/VendorPayoutAccount" }
+              schema: { $ref: "#/components/schemas/VendorPayoutAccountValidation" }
+        "503":
+          description: Provider validation is disabled until settlement configuration is approved
+  /vendor/payout/setup:
+    post:
+      operationId: setupVendorPayout
+      tags: [vendor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorBankAccountInput" }
+      responses:
+        "200":
+          description: Payout account submitted and provider subaccount setup completed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorPayoutSetupResponse" }
+        "503":
+          description: Provider subaccount setup is disabled until settlement configuration is approved
   /admin/vendor-onboarding:
     get:
       operationId: listAdminVendorOnboarding
@@ -1007,6 +1048,69 @@ components:
       required: [accountHolderName]
       properties:
         accountHolderName: { type: string, minLength: 2, maxLength: 120 }
+    VendorBankAccountInput:
+      type: object
+      required: [bankCode, bankName, accountHolderName, accountNumber, accountType]
+      properties:
+        bankCode: { type: string, minLength: 3, maxLength: 12 }
+        bankName: { type: string, minLength: 1, maxLength: 120 }
+        accountHolderName: { type: string, minLength: 2, maxLength: 120 }
+        accountNumber: { type: string, pattern: '^[0-9 ]{6,24}$' }
+        accountType: { type: string, enum: [personal, business] }
+        documentType: { type: string, enum: [identityNumber, passportNumber, businessRegistrationNumber] }
+        documentNumber: { type: string, maxLength: 30 }
+    VendorPayoutBank:
+      type: object
+      required: [name, code, type, supportedTypes, verificationSupported]
+      properties:
+        name: { type: string }
+        code: { type: string }
+        type: { type: string }
+        supportedTypes: { type: array, items: { type: string } }
+        verificationSupported: { type: boolean }
+    VendorPayoutBanks:
+      type: object
+      required: [banks]
+      properties:
+        banks: { type: array, items: { $ref: "#/components/schemas/VendorPayoutBank" } }
+    VendorPayoutSetupState:
+      type: object
+      required: [storeId, status, accountHolderName, reviewMessage, hasSubaccount, setupEnabled, canSubmit]
+      properties:
+        storeId: { type: integer }
+        status: { $ref: "#/components/schemas/VendorPayoutStatus" }
+        accountHolderName: { type: ["string", "null"] }
+        reviewMessage: { type: ["string", "null"] }
+        hasSubaccount: { type: boolean }
+        setupEnabled: { type: boolean }
+        canSubmit: { type: boolean }
+    VendorPayoutAccountValidation:
+      type: object
+      required: [verified, message, checks]
+      properties:
+        verified: { type: boolean }
+        message: { type: string }
+        checks:
+          type: object
+          required: [accountHolderMatch, accountOpen, accountAcceptsCredits, accountAcceptsDebits]
+          properties:
+            accountHolderMatch: { type: boolean }
+            accountOpen: { type: boolean }
+            accountAcceptsCredits: { type: boolean }
+            accountAcceptsDebits: { type: boolean }
+    VendorPayoutSetupResponse:
+      allOf:
+        - $ref: "#/components/schemas/VendorPayoutSetupState"
+        - type: object
+          required: [validation, settlementEnabled]
+          properties:
+            validation:
+              type: object
+              required: [verified, message]
+              properties:
+                verified: { type: boolean }
+                message: { type: string }
+            settlementEnabled: { type: boolean }
     VendorPayoutDecision:
       type: object
       required: [status, reviewMessage]
