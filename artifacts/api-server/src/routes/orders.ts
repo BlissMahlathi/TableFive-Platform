@@ -1,6 +1,6 @@
 import { createHash, randomInt } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import {
   auditLogsTable,
   cartItemModifiersTable,
@@ -31,6 +31,8 @@ import {
   notificationsTable,
 } from "@workspace/db";
 import { allowedVendorTransitions, buildOrderTotals, canVendorTransition, type OrderStatus } from "../lib/orderPolicy";
+import { InventoryReservationError, reserveCartInventory } from "../lib/inventoryPolicy";
+import { CallbackUrlValidationError, resolvePaymentCallbackUrl } from "../lib/callbackUrl";
 import { vendorCanSell } from "../lib/vendorPayoutPolicy";
 import { refundAdjustmentType, selectUniqueRefundCandidate } from "../lib/refundPolicy";
 import {
@@ -82,34 +84,6 @@ function parsePaymentMethod(value: unknown): PaymentMethod {
   if (value === undefined) return "online";
   if (value === "online" || value === "pay_on_delivery") return value;
   throw new Refusal(400, "Choose Paystack online payment or pay on delivery");
-}
-
-function callbackHostAllowlist(): string[] {
-  const configured = process.env.PAYSTACK_CALLBACK_ALLOWED_HOSTS;
-  const hosts = configured !== undefined ? configured.split(",") : [];
-  return hosts.map((host) => host.trim().toLowerCase()).filter(Boolean);
-}
-
-function parseCallbackUrl(value: unknown): string | undefined {
-  if (value === undefined || value === null || value === "") {
-    value = process.env.PAYSTACK_CALLBACK_URL;
-  }
-  if (value === undefined || value === null || value === "") return undefined;
-  if (typeof value !== "string") throw new Refusal(400, "Invalid payment callback URL");
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:") throw new Error("HTTPS required");
-    // The callback is a browser redirect after payment. Only allow hosts the
-    // owner explicitly configured (plus Paystack's configured default) so a
-    // tampered checkout cannot turn payments into an open-redirect oracle.
-    const allow = callbackHostAllowlist();
-    if (allow.length === 0 || !allow.includes(url.hostname.toLowerCase())) {
-      throw new Error("Host not allowed");
-    }
-    return url.toString();
-  } catch {
-    throw new Refusal(400, "Invalid payment callback URL");
-  }
 }
 
 async function hydrateOrders(orders: Array<typeof ordersTable.$inferSelect>) {
@@ -182,6 +156,40 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       return { checkout: existingCheckout, orders: existingOrders, paymentMethod: existingCheckout.paymentMethod };
     }
 
+    const inventoryLines = await tx.select({
+      productId: cartItemsTable.productId,
+      quantity: cartItemsTable.quantity,
+    }).from(cartItemsTable)
+      .where(eq(cartItemsTable.cartId, cart.id))
+      .orderBy(asc(cartItemsTable.productId), asc(cartItemsTable.id));
+    if (!inventoryLines.length) throw new Refusal(400, "Your cart is empty");
+    try {
+      await reserveCartInventory(inventoryLines, {
+        lockProduct: async (productId) => {
+          const [product] = await tx.select({
+            id: productsTable.id,
+            name: productsTable.name,
+            stockQuantity: productsTable.stockQuantity,
+          }).from(productsTable)
+            .where(eq(productsTable.id, productId))
+            .for("update");
+          return product ?? null;
+        },
+        decrementIfAvailable: async (productId, quantity) => {
+          const [updated] = await tx.update(productsTable).set({
+            stockQuantity: sql<number>`${productsTable.stockQuantity} - ${quantity}`,
+          }).where(and(
+            eq(productsTable.id, productId),
+            gte(productsTable.stockQuantity, quantity),
+          )).returning({ id: productsTable.id });
+          return Boolean(updated);
+        },
+      });
+    } catch (error) {
+      if (error instanceof InventoryReservationError) throw new Refusal(409, error.message);
+      throw error;
+    }
+
     const rows = await tx.select({
       item: cartItemsTable,
       product: productsTable,
@@ -239,21 +247,6 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
     for (const { item, product, store, payout } of rows) {
       if (!vendorCanSell(store, payout) || !product.isPublished || !product.isAvailable) {
         throw new Refusal(409, `"${product.name}" is no longer available`);
-      }
-      if (product.stockQuantity !== null) {
-        const [lockedProduct] = await tx.select().from(productsTable)
-          .where(eq(productsTable.id, product.id)).for("update");
-        if (!lockedProduct || lockedProduct.stockQuantity === null) {
-          throw new Refusal(409, `"${product.name}" is no longer available`);
-        }
-        if (lockedProduct.stockQuantity < item.quantity) {
-          throw new Refusal(409, lockedProduct.stockQuantity <= 0
-            ? `"${product.name}" is out of stock`
-            : `Only ${lockedProduct.stockQuantity} of "${product.name}" left in stock`);
-        }
-        await tx.update(productsTable)
-          .set({ stockQuantity: lockedProduct.stockQuantity - item.quantity })
-          .where(eq(productsTable.id, product.id));
       }
       const itemMods = modRows.filter((m) => m.cartItemId === item.id);
       if (itemMods.some((m) => !m.isAvailable)) {
@@ -534,7 +527,20 @@ router.post("/payments/initialize", requireUser, withRefusal(async (req, res) =>
   }
   const raw = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
   const checkoutId = parseId(raw.checkoutId);
-  const callbackUrl = parseCallbackUrl(raw.callbackUrl);
+  let callbackUrl: string;
+  try {
+    callbackUrl = resolvePaymentCallbackUrl(raw.callbackUrl, {
+      canonicalUrl: process.env.PAYSTACK_CALLBACK_URL,
+      allowedHosts: process.env.PAYSTACK_CALLBACK_ALLOWED_HOSTS,
+      environment: process.env.NODE_ENV,
+      allowHttpLocalDevelopment: process.env.PAYSTACK_CALLBACK_ALLOW_HTTP_DEV === "true",
+    });
+  } catch (error) {
+    if (error instanceof CallbackUrlValidationError) {
+      throw new Refusal(error.reason === "configuration" ? 503 : 400, error.message);
+    }
+    throw error;
+  }
   const [checkout] = await db.select().from(checkoutsTable).where(and(
     eq(checkoutsTable.id, checkoutId),
     eq(checkoutsTable.customerUserId, user.id),
