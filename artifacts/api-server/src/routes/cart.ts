@@ -224,8 +224,11 @@ router.post("/cart/items", requireUser, withRefusal(async (req, res) => {
     .leftJoin(vendorPayoutAccountsTable, eq(productsTable.storeId, vendorPayoutAccountsTable.storeId))
     .where(eq(productsTable.id, data.productId));
 
-  if (!found || !vendorCanSell(found.store, found.payout) || !found.product.isPublished) {
+  if (!found || !found.product.isPublished) {
     throw new Refusal(404, "Dish not found");
+  }
+  if (!vendorCanSell(found.store, found.payout)) {
+    throw new Refusal(409, "Ordering from this store is paused until payout setup is verified");
   }
   if (!found.product.isAvailable) {
     throw new Refusal(409, "This dish is currently unavailable");

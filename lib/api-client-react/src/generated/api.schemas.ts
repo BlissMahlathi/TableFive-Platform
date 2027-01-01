@@ -559,7 +559,7 @@ export interface VendorPayoutAccount {
   id: number;
   storeId: number;
   provider: string;
-  providerReference: string;
+  hasSubaccount: boolean;
   status: VendorPayoutStatus;
   accountHolderName: string;
   /** @nullable */
@@ -581,13 +581,93 @@ export interface VendorOnboardingState {
   payout: VendorPayoutAccount | null;
 }
 
-export interface VendorPayoutVerificationInput {
+export type VendorBankAccountInputAccountType = typeof VendorBankAccountInputAccountType[keyof typeof VendorBankAccountInputAccountType];
+
+
+export const VendorBankAccountInputAccountType = {
+  personal: 'personal',
+  business: 'business',
+} as const;
+
+export type VendorBankAccountInputDocumentType = typeof VendorBankAccountInputDocumentType[keyof typeof VendorBankAccountInputDocumentType];
+
+
+export const VendorBankAccountInputDocumentType = {
+  identityNumber: 'identityNumber',
+  passportNumber: 'passportNumber',
+  businessRegistrationNumber: 'businessRegistrationNumber',
+} as const;
+
+export interface VendorBankAccountInput {
+  /**
+     * @minLength 3
+     * @maxLength 12
+     */
+  bankCode: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  bankName: string;
   /**
      * @minLength 2
      * @maxLength 120
      */
   accountHolderName: string;
+  /** @pattern ^[0-9 ]{6,24}$ */
+  accountNumber: string;
+  accountType: VendorBankAccountInputAccountType;
+  documentType?: VendorBankAccountInputDocumentType;
+  /** @maxLength 30 */
+  documentNumber?: string;
 }
+
+export interface VendorPayoutBank {
+  name: string;
+  code: string;
+  type: string;
+  supportedTypes: string[];
+  verificationSupported: boolean;
+}
+
+export interface VendorPayoutBanks {
+  banks: VendorPayoutBank[];
+}
+
+export interface VendorPayoutSetupState {
+  storeId: number;
+  status: VendorPayoutStatus;
+  /** @nullable */
+  accountHolderName: string | null;
+  /** @nullable */
+  reviewMessage: string | null;
+  hasSubaccount: boolean;
+  setupEnabled: boolean;
+  settlementEnabled: boolean;
+  canSubmit: boolean;
+}
+
+export type VendorPayoutAccountValidationChecks = {
+  accountHolderMatch: boolean;
+  accountOpen: boolean;
+  accountAcceptsCredits: boolean;
+  accountAcceptsDebits: boolean;
+};
+
+export interface VendorPayoutAccountValidation {
+  verified: boolean;
+  message: string;
+  checks: VendorPayoutAccountValidationChecks;
+}
+
+export type VendorPayoutSetupResponseValidation = {
+  verified: boolean;
+  message: string;
+};
+
+export type VendorPayoutSetupResponse = VendorPayoutSetupState & {
+  validation: VendorPayoutSetupResponseValidation;
+};
 
 export type VendorPayoutDecisionStatus = typeof VendorPayoutDecisionStatus[keyof typeof VendorPayoutDecisionStatus];
 
@@ -618,6 +698,11 @@ export interface AdminVendorOnboarding {
   applicationStatus: VendorApplicationStatus | null;
   setupStatus: VendorSetupStatus | null;
   payoutStatus: VendorPayoutStatus;
+  /** @nullable */
+  payoutAccountHolderName: string | null;
+  payoutHasSubaccount: boolean;
+  payoutReviewable: boolean;
+  settlementReady: boolean;
   missingDocuments: string[];
   checklist: VendorOnboardingChecklist | null;
 }

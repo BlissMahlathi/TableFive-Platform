@@ -11,7 +11,7 @@ export interface VendorPayoutAccount {
   id: number;
   storeId: number;
   provider: string;
-  providerReference: string;
+  hasSubaccount: boolean;
   status: VendorPayoutStatus;
   accountHolderName: string;
   /** @nullable */

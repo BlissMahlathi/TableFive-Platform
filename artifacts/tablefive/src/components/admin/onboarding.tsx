@@ -48,13 +48,15 @@ export function AdminOnboardingPanel() {
                     <div><dt className="text-muted-foreground">Store setup</dt><dd className="font-medium">{row.setupStatus?.replaceAll("_", " ") ?? "Not created"}</dd></div>
                     <div><dt className="text-muted-foreground">Payout</dt><dd className="font-medium">{row.payoutStatus.replaceAll("_", " ")}</dd></div>
                   </dl>
+                  {row.payoutAccountHolderName ? <p className="mt-3 text-sm"><span className="text-muted-foreground">Account holder:</span> {row.payoutAccountHolderName} · {row.payoutHasSubaccount ? "Paystack subaccount recorded" : "No Paystack subaccount recorded"}</p> : null}
                   {row.missingDocuments.length ? <div className="mt-3 rounded-xl bg-secondary/60 p-3 text-sm"><p className="font-semibold">Missing or unaccepted documents:</p><ul className="mt-1 list-disc pl-5">{row.missingDocuments.map((label) => <li key={label}>{label}</li>)}</ul></div> : null}
                   {row.checklist?.missing.length ? <div className="mt-3 rounded-xl bg-secondary/60 p-3 text-sm"><p className="font-semibold">Incomplete setup:</p><ul className="mt-1 list-disc pl-5">{row.checklist.missing.map((label) => <li key={label}>{label}</li>)}</ul></div> : null}
                   {row.storeId && row.payoutStatus !== "verified" && row.payoutStatus !== "not_started" ? <div className="mt-4 border-t border-border pt-4">
+                    {!row.settlementReady ? <p className="mb-3 rounded-xl bg-secondary/60 p-3 text-sm text-muted-foreground" role="status">Payout approval is disabled until written settlement confirmation and the commission, delivery-fee, and refund rules are configured.</p> : null}
                     <label className="block text-sm font-semibold">Payout review note<textarea rows={2} maxLength={1000} value={notes[row.storeId] ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [row.storeId!]: event.target.value }))} className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 font-normal" placeholder="Required when requesting changes" /></label>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" disabled={review.isPending} onClick={() => decide(row.storeId!, "verified")} className={btn.primary} data-testid={`button-verify-payout-${row.storeId}`}>Verify payout</button>
-                      <button type="button" disabled={review.isPending} onClick={() => decide(row.storeId!, "action_required")} className={btn.outline} data-testid={`button-payout-action-${row.storeId}`}>Request changes</button>
+                      <button type="button" disabled={review.isPending || !row.payoutReviewable || !row.settlementReady} onClick={() => decide(row.storeId!, "verified")} className={btn.primary} data-testid={`button-verify-payout-${row.storeId}`}>Verify payout</button>
+                      <button type="button" disabled={review.isPending || !notes[row.storeId]?.trim()} onClick={() => decide(row.storeId!, "action_required")} className={btn.outline} data-testid={`button-payout-action-${row.storeId}`}>Request changes</button>
                     </div>
                   </div> : null}
                 </li>;

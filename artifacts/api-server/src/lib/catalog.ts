@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNull, or, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { categoriesTable, db, productsTable, storesTable } from "@workspace/db";
+import { categoriesTable, db, productsTable, storesTable, vendorPayoutAccountsTable } from "@workspace/db";
+import { vendorCanSell } from "./vendorPayoutPolicy";
 
 function isOpenNow(opensAt: string, closesAt: string): boolean {
   const now = new Intl.DateTimeFormat("en-GB", {
@@ -38,8 +39,11 @@ export async function publicProducts(...filters: SQL[]) {
     vendorName: storesTable.name,
     vendorSlug: storesTable.slug,
     isSample: storesTable.isSample,
+    store: storesTable,
+    payout: vendorPayoutAccountsTable,
   }).from(productsTable)
     .innerJoin(storesTable, eq(productsTable.storeId, storesTable.id))
+    .leftJoin(vendorPayoutAccountsTable, eq(productsTable.storeId, vendorPayoutAccountsTable.storeId))
     .innerJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
     .leftJoin(parent, eq(categoriesTable.parentId, parent.id))
     .where(and(
@@ -49,7 +53,11 @@ export async function publicProducts(...filters: SQL[]) {
       ...filters,
     ))
     .orderBy(asc(productsTable.id));
-  return rows.map(({ product, ...rest }) => ({ ...product, ...rest }));
+  return rows.map(({ product, store, payout, ...rest }) => ({
+    ...product,
+    ...rest,
+    isAvailable: product.isAvailable && vendorCanSell(store, payout),
+  }));
 }
 
 type MenuRow = Awaited<ReturnType<typeof publicProducts>>[number];

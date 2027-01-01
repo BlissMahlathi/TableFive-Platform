@@ -1,0 +1,1 @@
+- [TableFive settlement state](tablefive-settlement.md) — Keep the six existing active stores listed while checkout stays blocked until settlement is approved.

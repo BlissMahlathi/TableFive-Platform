@@ -1020,12 +1020,12 @@ components:
         missing: { type: array, items: { type: string } }
     VendorPayoutAccount:
       type: object
-      required: [id, storeId, provider, providerReference, status, accountHolderName, accountHolderVerifiedAt, reviewMessage, createdAt, updatedAt]
+      required: [id, storeId, provider, hasSubaccount, status, accountHolderName, accountHolderVerifiedAt, reviewMessage, createdAt, updatedAt]
       properties:
         id: { type: integer }
         storeId: { type: integer }
         provider: { type: string }
-        providerReference: { type: string }
+        hasSubaccount: { type: boolean }
         status: { $ref: "#/components/schemas/VendorPayoutStatus" }
         accountHolderName: { type: string }
         accountHolderVerifiedAt: { type: ["string", "null"], format: date-time }
@@ -1043,11 +1043,6 @@ components:
         activatedAt: { type: ["string", "null"], format: date-time }
         checklist: { $ref: "#/components/schemas/VendorOnboardingChecklist" }
         payout: { oneOf: [{ $ref: "#/components/schemas/VendorPayoutAccount" }, { type: "null" }] }
-    VendorPayoutVerificationInput:
-      type: object
-      required: [accountHolderName]
-      properties:
-        accountHolderName: { type: string, minLength: 2, maxLength: 120 }
     VendorBankAccountInput:
       type: object
       required: [bankCode, bankName, accountHolderName, accountNumber, accountType]
@@ -1075,7 +1070,7 @@ components:
         banks: { type: array, items: { $ref: "#/components/schemas/VendorPayoutBank" } }
     VendorPayoutSetupState:
       type: object
-      required: [storeId, status, accountHolderName, reviewMessage, hasSubaccount, setupEnabled, canSubmit]
+      required: [storeId, status, accountHolderName, reviewMessage, hasSubaccount, setupEnabled, settlementEnabled, canSubmit]
       properties:
         storeId: { type: integer }
         status: { $ref: "#/components/schemas/VendorPayoutStatus" }
@@ -1083,6 +1078,7 @@ components:
         reviewMessage: { type: ["string", "null"] }
         hasSubaccount: { type: boolean }
         setupEnabled: { type: boolean }
+        settlementEnabled: { type: boolean }
         canSubmit: { type: boolean }
     VendorPayoutAccountValidation:
       type: object
@@ -1102,7 +1098,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/VendorPayoutSetupState"
         - type: object
-          required: [validation, settlementEnabled]
+          required: [validation]
           properties:
             validation:
               type: object
@@ -1110,7 +1106,6 @@ components:
               properties:
                 verified: { type: boolean }
                 message: { type: string }
-            settlementEnabled: { type: boolean }
     VendorPayoutDecision:
       type: object
       required: [status, reviewMessage]
@@ -1119,7 +1114,7 @@ components:
         reviewMessage: { type: ["string", "null"], maxLength: 1000 }
     AdminVendorOnboarding:
       type: object
-      required: [applicationId, storeId, storeName, applicantName, applicantEmail, applicationStatus, setupStatus, payoutStatus, missingDocuments, checklist]
+      required: [applicationId, storeId, storeName, applicantName, applicantEmail, applicationStatus, setupStatus, payoutStatus, payoutAccountHolderName, payoutHasSubaccount, payoutReviewable, settlementReady, missingDocuments, checklist]
       properties:
         applicationId: { type: ["integer", "null"] }
         storeId: { type: ["integer", "null"] }
@@ -1129,6 +1124,10 @@ components:
         applicationStatus: { oneOf: [{ $ref: "#/components/schemas/VendorApplicationStatus" }, { type: "null" }] }
         setupStatus: { oneOf: [{ $ref: "#/components/schemas/VendorSetupStatus" }, { type: "null" }] }
         payoutStatus: { $ref: "#/components/schemas/VendorPayoutStatus" }
+        payoutAccountHolderName: { type: ["string", "null"] }
+        payoutHasSubaccount: { type: boolean }
+        payoutReviewable: { type: boolean }
+        settlementReady: { type: boolean }
         missingDocuments: { type: array, items: { type: string } }
         checklist: { oneOf: [{ $ref: "#/components/schemas/VendorOnboardingChecklist" }, { type: "null" }] }
     VendorDocumentStatus:

@@ -22,6 +22,11 @@ export interface AdminVendorOnboarding {
   applicationStatus: VendorApplicationStatus | null;
   setupStatus: VendorSetupStatus | null;
   payoutStatus: VendorPayoutStatus;
+  /** @nullable */
+  payoutAccountHolderName: string | null;
+  payoutHasSubaccount: boolean;
+  payoutReviewable: boolean;
+  settlementReady: boolean;
   missingDocuments: string[];
   checklist: VendorOnboardingChecklist | null;
 }

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import test from "node:test";
-import { initializePaystackTransaction, paystackAdapter, PaymentInitializationError } from "./paymentAdapter";
+import {
+  initializePaystackTransaction, paystackAdapter, PaymentInitializationError, shouldIgnorePaymentEvent,
+} from "./paymentAdapter";
 
 const secret = "test-paystack-secret";
 const payload = JSON.stringify({
@@ -46,4 +48,13 @@ test("does not initialize Paystack when the secret is not configured", async () 
   } finally {
     if (previous !== undefined) process.env.PAYSTACK_SECRET_KEY = previous;
   }
+});
+
+test("ignores duplicate and stale payment events without downgrading financial state", () => {
+  assert.equal(shouldIgnorePaymentEvent("succeeded", "failed"), true);
+  assert.equal(shouldIgnorePaymentEvent("succeeded", "succeeded"), true);
+  assert.equal(shouldIgnorePaymentEvent("refunded", "succeeded"), true);
+  assert.equal(shouldIgnorePaymentEvent("failed", "failed"), true);
+  assert.equal(shouldIgnorePaymentEvent("succeeded", "refunded"), false);
+  assert.equal(shouldIgnorePaymentEvent("failed", "succeeded"), false);
 });

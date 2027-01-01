@@ -39,6 +39,7 @@ export type VendorSplitShare = {
   subaccountCode: string;
   vendorShareCents: number;
   platformCommissionCents: number;
+  deliveryFeeCents: number;
 };
 
 export type DynamicSplitPayload = {
@@ -83,9 +84,8 @@ async function paystackRequest<T>(path: string, init?: RequestInit): Promise<T> 
   } | null;
 
   if (!response.ok || !payload?.status) {
-    const message = payload?.message?.trim();
-    logger.warn({ path, status: response.status, message }, "Paystack request failed");
-    throw new PaystackError(message || "Paystack rejected the request", response.status === 400 ? 400 : 502);
+    logger.warn({ path, status: response.status }, "Paystack request failed");
+    throw new PaystackError("Paystack could not complete this request", response.status === 400 ? 400 : 502);
   }
   return payload.data as T;
 }
@@ -221,14 +221,22 @@ export async function createVendorSubaccount(input: {
 export function calculateDynamicSplit(input: {
   reference: string;
   name: string;
+  deliveryFeeAllocation: "platform" | "vendors";
   vendors: Array<{
     storeId: number;
     subaccountCode: string;
     foodSubtotalCents: number;
     commissionRate: number;
+    deliveryFeeCents: number;
   }>;
-}): { split: DynamicSplitPayload; shares: VendorSplitShare[]; platformCommissionCents: number } {
+}): {
+  split: DynamicSplitPayload;
+  shares: VendorSplitShare[];
+  platformCommissionCents: number;
+  platformDeliveryFeesCents: number;
+} {
   let platformCommissionCents = 0;
+  let platformDeliveryFeesCents = 0;
   const shares: VendorSplitShare[] = [];
 
   for (const vendor of input.vendors) {
@@ -238,18 +246,24 @@ export function calculateDynamicSplit(input: {
     if (!Number.isFinite(vendor.commissionRate) || vendor.commissionRate < 0 || vendor.commissionRate > 100) {
       throw new Error("Vendor commission rate must be between 0 and 100");
     }
+    if (!Number.isInteger(vendor.deliveryFeeCents) || vendor.deliveryFeeCents < 0) {
+      throw new Error("Vendor delivery fee must be a non-negative integer in cents");
+    }
     if (!vendor.subaccountCode.startsWith("ACCT_")) {
       throw new Error("Vendor has no valid Paystack subaccount");
     }
     // Round half-up to whole cents so every rand is accounted for.
     const commission = Math.round(vendor.foodSubtotalCents * (vendor.commissionRate / 100));
-    const vendorShare = vendor.foodSubtotalCents - commission;
+    const vendorDeliveryFee = input.deliveryFeeAllocation === "vendors" ? vendor.deliveryFeeCents : 0;
+    if (input.deliveryFeeAllocation === "platform") platformDeliveryFeesCents += vendor.deliveryFeeCents;
+    const vendorShare = vendor.foodSubtotalCents - commission + vendorDeliveryFee;
     platformCommissionCents += commission;
     shares.push({
       storeId: vendor.storeId,
       subaccountCode: vendor.subaccountCode,
       vendorShareCents: vendorShare,
       platformCommissionCents: commission,
+      deliveryFeeCents: vendorDeliveryFee,
     });
   }
 
@@ -264,5 +278,5 @@ export function calculateDynamicSplit(input: {
     })),
   };
 
-  return { split, shares, platformCommissionCents };
+  return { split, shares, platformCommissionCents, platformDeliveryFeesCents };
 }

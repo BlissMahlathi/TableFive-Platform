@@ -5,11 +5,11 @@ import {
   vendorApplicationsTable, vendorDocumentRequirementsTable, vendorPayoutAccountsTable,
 } from "@workspace/db";
 import {
-  ListAdminVendorOnboardingResponse, RequestVendorPayoutVerificationBody,
-  RequestVendorPayoutVerificationResponse, ReviewVendorPayoutBody, ReviewVendorPayoutParams,
+  ListAdminVendorOnboardingResponse, ReviewVendorPayoutBody, ReviewVendorPayoutParams,
   ReviewVendorPayoutResponse, type AdminVendorOnboarding,
 } from "@workspace/api-zod";
 import { requireAdmin, requireUser, type AppUser } from "../middlewares/auth";
+import { vendorPayoutOperationsEnabled } from "../lib/vendorPayoutPolicy";
 import {
   buildOnboardingChecklist, onboardingState, payoutForResponse, type StoreRow,
 } from "../lib/vendorOnboarding";
@@ -97,55 +97,6 @@ router.post("/vendor/onboarding/activate", requireUser, withRefusal(async (_req,
   res.json(await onboardingState(updated!));
 }));
 
-router.post("/vendor/payout/verification", requireUser, withRefusal(async (req, res) => {
-  const user = res.locals.user as AppUser;
-  const parsed = RequestVendorPayoutVerificationBody.safeParse(req.body);
-  if (!parsed.success) throw new Refusal(400, "Enter the account-holder name");
-  const accountHolderName = parsed.data.accountHolderName.trim();
-  if (accountHolderName.length < 2) throw new Refusal(400, "Enter the account-holder name");
-  const store = await ownStore(user);
-  const payout = await db.transaction(async (tx) => {
-    const [locked] = await tx.select({ id: storesTable.id }).from(storesTable)
-      .where(eq(storesTable.id, store.id)).for("update");
-    if (!locked) throw new Refusal(404, "Store not found");
-    const [existing] = await tx.select().from(vendorPayoutAccountsTable)
-      .where(eq(vendorPayoutAccountsTable.storeId, store.id)).for("update");
-    if (existing?.status === "verified") throw new Refusal(409, "Payout verification is already complete");
-    const now = new Date();
-    if (existing) {
-      const [updated] = await tx.update(vendorPayoutAccountsTable).set({
-        status: "pending_verification",
-        accountHolderName,
-        accountHolderVerifiedAt: null,
-        reviewMessage: null,
-        providerReference: existing.status === "pending_verification"
-          ? existing.providerReference
-          : `PAYOUT-${store.id}-${crypto.randomUUID()}`,
-        updatedAt: now,
-      }).where(eq(vendorPayoutAccountsTable.id, existing.id)).returning();
-      await tx.insert(auditLogsTable).values({
-        actorUserId: user.id,
-        action: "vendor_payout.verification_requested",
-        detail: `${store.name} (store ${store.id})`,
-      });
-      return updated!;
-    }
-    const [created] = await tx.insert(vendorPayoutAccountsTable).values({
-      storeId: store.id,
-      providerReference: `PAYOUT-${store.id}-${crypto.randomUUID()}`,
-      accountHolderName,
-      status: "pending_verification",
-    }).returning();
-    await tx.insert(auditLogsTable).values({
-      actorUserId: user.id,
-      action: "vendor_payout.verification_requested",
-      detail: `${store.name} (store ${store.id})`,
-    });
-    return created!;
-  });
-  res.json(RequestVendorPayoutVerificationResponse.parse(payoutForResponse(payout)));
-}));
-
 router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, res): Promise<void> => {
   const [applicationRows, storeRows, productRows, payoutRows, requirements, documents] = await Promise.all([
     db.select({ application: vendorApplicationsTable, applicantName: usersTable.name, applicantEmail: usersTable.email })
@@ -179,6 +130,7 @@ router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, r
   const rows: AdminVendorOnboarding[] = applicationRows.map(({ application, applicantName, applicantEmail }) => {
     const storeEntry = storeByOwner.get(application.userId);
     const store = storeEntry?.store;
+    const payout = store ? payoutByStore.get(store.id) : undefined;
     const missingDocuments = requirements
       .filter((requirement) => !documents.some((document) => document.applicationId === application.id
         && document.requirementId === requirement.id && document.status === "accepted"))
@@ -191,13 +143,18 @@ router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, r
       applicantEmail,
       applicationStatus: application.status,
       setupStatus: store?.setupStatus ?? null,
-      payoutStatus: store ? payoutByStore.get(store.id)?.status ?? "not_started" : "not_started",
+      payoutStatus: payout?.status ?? "not_started",
+      payoutAccountHolderName: payout?.accountHolderName ?? null,
+      payoutHasSubaccount: Boolean(payout?.providerReference.startsWith("ACCT_")),
+      payoutReviewable: Boolean(payout?.status === "pending_verification"
+        && payout.providerReference.startsWith("ACCT_") && payout.accountHolderVerifiedAt),
+      settlementReady: vendorPayoutOperationsEnabled(),
       missingDocuments,
       checklist: store ? buildOnboardingChecklist(
         store,
         application,
         productsByStore.get(store.id) ?? [],
-        payoutByStore.get(store.id),
+        payout,
       ) : null,
     };
   });
@@ -205,6 +162,7 @@ router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, r
   for (const entry of storeRows) {
     if (!entry.store.ownerUserId || applicationOwners.has(entry.store.ownerUserId)) continue;
     const store = entry.store;
+    const payout = payoutByStore.get(store.id);
     rows.push({
       applicationId: null,
       storeId: store.id,
@@ -213,9 +171,14 @@ router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, r
       applicantEmail: entry.ownerEmail ?? "",
       applicationStatus: null,
       setupStatus: store.setupStatus,
-      payoutStatus: payoutByStore.get(store.id)?.status ?? "not_started",
+      payoutStatus: payout?.status ?? "not_started",
+      payoutAccountHolderName: payout?.accountHolderName ?? null,
+      payoutHasSubaccount: Boolean(payout?.providerReference.startsWith("ACCT_")),
+      payoutReviewable: Boolean(payout?.status === "pending_verification"
+        && payout.providerReference.startsWith("ACCT_") && payout.accountHolderVerifiedAt),
+      settlementReady: vendorPayoutOperationsEnabled(),
       missingDocuments: [],
-      checklist: buildOnboardingChecklist(store, undefined, productsByStore.get(store.id) ?? [], payoutByStore.get(store.id)),
+      checklist: buildOnboardingChecklist(store, undefined, productsByStore.get(store.id) ?? [], payout),
     });
   }
   res.json(ListAdminVendorOnboardingResponse.parse(rows));
@@ -225,11 +188,28 @@ router.patch("/admin/vendor-onboarding/:storeId/payout", requireUser, requireAdm
   const params = ReviewVendorPayoutParams.safeParse(req.params);
   const body = ReviewVendorPayoutBody.safeParse(req.body);
   if (!params.success || !body.success) throw new Refusal(400, "Invalid payout review");
+  if (body.data.status === "action_required" && !body.data.reviewMessage?.trim()) {
+    throw new Refusal(400, "Add a review note before requesting changes");
+  }
   const id = storeId(params.data.storeId);
   const actor = res.locals.user as AppUser;
   const [existing] = await db.select().from(vendorPayoutAccountsTable)
     .where(eq(vendorPayoutAccountsTable.storeId, id)).limit(1);
   if (!existing) throw new Refusal(404, "Payout verification request not found");
+  if (existing.status === "verified") {
+    throw new Refusal(409, "This payout account is already verified");
+  }
+  if (body.data.status === "verified") {
+    if (existing.status !== "pending_verification") {
+      throw new Refusal(409, "Only a pending payout request can be approved");
+    }
+    if (!existing.providerReference.startsWith("ACCT_") || !existing.accountHolderVerifiedAt) {
+      throw new Refusal(409, "A validated Paystack subaccount is required before payout review can approve this vendor");
+    }
+    if (!vendorPayoutOperationsEnabled()) {
+      throw new Refusal(409, "Payout approval is disabled until the settlement and refund configuration is confirmed");
+    }
+  }
   const now = new Date();
   const [updated] = await db.update(vendorPayoutAccountsTable).set({
     status: body.data.status,
@@ -240,7 +220,7 @@ router.patch("/admin/vendor-onboarding/:storeId/payout", requireUser, requireAdm
   await db.insert(auditLogsTable).values({
     actorUserId: actor.id,
     action: `vendor_payout.${body.data.status}`,
-    detail: `Store ${id}, payout ${existing.id}${body.data.reviewMessage ? `: ${body.data.reviewMessage.trim()}` : ""}`,
+    detail: `Store ${id}, payout ${existing.id}`,
   });
   res.json(ReviewVendorPayoutResponse.parse(payoutForResponse(updated!)));
 }));

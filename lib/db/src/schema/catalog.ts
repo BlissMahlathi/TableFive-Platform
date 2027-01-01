@@ -4,10 +4,6 @@ import {
 } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
-export const vendorOnboardingStatusEnum = pgEnum("vendor_onboarding_status", [
-  "pending", "approved", "payout_setup", "verification_pending", "active",
-]);
-
 export const storeStatusEnum = pgEnum("store_status", [
   "draft", "submitted", "under_review", "info_required", "approved", "rejected", "suspended",
 ]);

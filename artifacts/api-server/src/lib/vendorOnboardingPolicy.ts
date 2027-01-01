@@ -1,6 +1,7 @@
 import { storesTable, vendorApplicationsTable, vendorPayoutAccountsTable } from "@workspace/db/schema";
 import type { VendorApplicationInput, VendorOnboardingChecklist, VendorPayoutAccount } from "@workspace/api-zod";
 import { normalizeVendorApplication } from "./vendorApplicationPolicy";
+import { vendorPayoutOperationsEnabled } from "./vendorPayoutPolicy";
 
 export type ApplicationRow = typeof vendorApplicationsTable.$inferSelect;
 export type StoreRow = typeof storesTable.$inferSelect;
@@ -92,7 +93,8 @@ export function normalizeVendorApplicationSubmission(input: VendorApplicationInp
 
 export function payoutForResponse(payout: PayoutRow): VendorPayoutAccount {
   return {
-    id: payout.id, storeId: payout.storeId, provider: payout.provider, providerReference: payout.providerReference,
+    id: payout.id, storeId: payout.storeId, provider: payout.provider,
+    hasSubaccount: payout.providerReference.startsWith("ACCT_"),
     status: payout.status, accountHolderName: payout.accountHolderName,
     accountHolderVerifiedAt: payout.accountHolderVerifiedAt, reviewMessage: payout.reviewMessage,
     createdAt: payout.createdAt, updatedAt: payout.updatedAt,
@@ -114,7 +116,9 @@ export function buildOnboardingChecklist(
   const profileComplete = present(store.name) && present(store.description) && present(store.businessType)
     && present(store.area) && present(store.opensAt) && present(store.closesAt) && (legacyActive || contactComplete);
   const menuComplete = products.some((product) => product.isPublished && product.isAvailable);
-  const payoutVerified = payout?.status === "verified";
+  const payoutVerified = payout?.status === "verified"
+    && payout.providerReference.startsWith("ACCT_")
+    && vendorPayoutOperationsEnabled();
   const termsAccepted = legacyActive || Boolean(application?.termsAcceptedAt);
   const missing: string[] = [];
   if (!profileComplete) missing.push("Complete the business, contact, location, and operations details");

@@ -1282,7 +1282,7 @@ export const GetVendorOnboardingResponse = zod.object({
   "id": zod.int(),
   "storeId": zod.int(),
   "provider": zod.string(),
-  "providerReference": zod.string(),
+  "hasSubaccount": zod.boolean(),
   "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
   "accountHolderName": zod.string(),
   "accountHolderVerifiedAt": zod.coerce.date().nullable(),
@@ -1310,7 +1310,7 @@ export const MarkVendorOnboardingReadyResponse = zod.object({
   "id": zod.int(),
   "storeId": zod.int(),
   "provider": zod.string(),
-  "providerReference": zod.string(),
+  "hasSubaccount": zod.boolean(),
   "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
   "accountHolderName": zod.string(),
   "accountHolderVerifiedAt": zod.coerce.date().nullable(),
@@ -1338,7 +1338,7 @@ export const ActivateVendorStoreResponse = zod.object({
   "id": zod.int(),
   "storeId": zod.int(),
   "provider": zod.string(),
-  "providerReference": zod.string(),
+  "hasSubaccount": zod.boolean(),
   "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
   "accountHolderName": zod.string(),
   "accountHolderVerifiedAt": zod.coerce.date().nullable(),
@@ -1349,27 +1349,104 @@ export const ActivateVendorStoreResponse = zod.object({
 })
 
 
-export const requestVendorPayoutVerificationBodyAccountHolderNameMin = 2;
-export const requestVendorPayoutVerificationBodyAccountHolderNameMax = 120;
-
-
-
-export const RequestVendorPayoutVerificationBody = zod.object({
-  "accountHolderName": zod.string().min(requestVendorPayoutVerificationBodyAccountHolderNameMin).max(requestVendorPayoutVerificationBodyAccountHolderNameMax)
+export const GetVendorPayoutBanksResponse = zod.object({
+  "banks": zod.array(zod.object({
+  "name": zod.string(),
+  "code": zod.string(),
+  "type": zod.string(),
+  "supportedTypes": zod.array(zod.string()),
+  "verificationSupported": zod.boolean()
+}))
 })
 
-export const RequestVendorPayoutVerificationResponse = zod.object({
-  "id": zod.int(),
+
+export const GetVendorPayoutResponse = zod.object({
   "storeId": zod.int(),
-  "provider": zod.string(),
-  "providerReference": zod.string(),
   "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
-  "accountHolderName": zod.string(),
-  "accountHolderVerifiedAt": zod.coerce.date().nullable(),
+  "accountHolderName": zod.string().nullable(),
   "reviewMessage": zod.string().nullable(),
-  "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "hasSubaccount": zod.boolean(),
+  "setupEnabled": zod.boolean(),
+  "settlementEnabled": zod.boolean(),
+  "canSubmit": zod.boolean()
 })
+
+
+export const validateVendorPayoutAccountBodyBankCodeMin = 3;
+export const validateVendorPayoutAccountBodyBankCodeMax = 12;
+
+export const validateVendorPayoutAccountBodyBankNameMin = 1;
+export const validateVendorPayoutAccountBodyBankNameMax = 120;
+
+export const validateVendorPayoutAccountBodyAccountHolderNameMin = 2;
+export const validateVendorPayoutAccountBodyAccountHolderNameMax = 120;
+
+export const validateVendorPayoutAccountBodyAccountNumberRegExp = new RegExp('^[0-9 ]{6,24}$');
+export const validateVendorPayoutAccountBodyDocumentNumberMax = 30;
+
+
+
+export const ValidateVendorPayoutAccountBody = zod.object({
+  "bankCode": zod.string().min(validateVendorPayoutAccountBodyBankCodeMin).max(validateVendorPayoutAccountBodyBankCodeMax),
+  "bankName": zod.string().min(validateVendorPayoutAccountBodyBankNameMin).max(validateVendorPayoutAccountBodyBankNameMax),
+  "accountHolderName": zod.string().min(validateVendorPayoutAccountBodyAccountHolderNameMin).max(validateVendorPayoutAccountBodyAccountHolderNameMax),
+  "accountNumber": zod.string().regex(validateVendorPayoutAccountBodyAccountNumberRegExp),
+  "accountType": zod.enum(['personal', 'business']),
+  "documentType": zod.enum(['identityNumber', 'passportNumber', 'businessRegistrationNumber']).optional(),
+  "documentNumber": zod.string().max(validateVendorPayoutAccountBodyDocumentNumberMax).optional()
+})
+
+export const ValidateVendorPayoutAccountResponse = zod.object({
+  "verified": zod.boolean(),
+  "message": zod.string(),
+  "checks": zod.object({
+  "accountHolderMatch": zod.boolean(),
+  "accountOpen": zod.boolean(),
+  "accountAcceptsCredits": zod.boolean(),
+  "accountAcceptsDebits": zod.boolean()
+})
+})
+
+
+export const setupVendorPayoutBodyBankCodeMin = 3;
+export const setupVendorPayoutBodyBankCodeMax = 12;
+
+export const setupVendorPayoutBodyBankNameMin = 1;
+export const setupVendorPayoutBodyBankNameMax = 120;
+
+export const setupVendorPayoutBodyAccountHolderNameMin = 2;
+export const setupVendorPayoutBodyAccountHolderNameMax = 120;
+
+export const setupVendorPayoutBodyAccountNumberRegExp = new RegExp('^[0-9 ]{6,24}$');
+export const setupVendorPayoutBodyDocumentNumberMax = 30;
+
+
+
+export const SetupVendorPayoutBody = zod.object({
+  "bankCode": zod.string().min(setupVendorPayoutBodyBankCodeMin).max(setupVendorPayoutBodyBankCodeMax),
+  "bankName": zod.string().min(setupVendorPayoutBodyBankNameMin).max(setupVendorPayoutBodyBankNameMax),
+  "accountHolderName": zod.string().min(setupVendorPayoutBodyAccountHolderNameMin).max(setupVendorPayoutBodyAccountHolderNameMax),
+  "accountNumber": zod.string().regex(setupVendorPayoutBodyAccountNumberRegExp),
+  "accountType": zod.enum(['personal', 'business']),
+  "documentType": zod.enum(['identityNumber', 'passportNumber', 'businessRegistrationNumber']).optional(),
+  "documentNumber": zod.string().max(setupVendorPayoutBodyDocumentNumberMax).optional()
+})
+
+export const SetupVendorPayoutResponse = zod.object({
+  "storeId": zod.int(),
+  "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
+  "accountHolderName": zod.string().nullable(),
+  "reviewMessage": zod.string().nullable(),
+  "hasSubaccount": zod.boolean(),
+  "setupEnabled": zod.boolean(),
+  "settlementEnabled": zod.boolean(),
+  "canSubmit": zod.boolean()
+}).and(zod.object({
+  "validation": zod.object({
+  "verified": zod.boolean(),
+  "message": zod.string()
+})
+}))
 
 
 export const ListAdminVendorOnboardingResponseItem = zod.object({
@@ -1381,6 +1458,10 @@ export const ListAdminVendorOnboardingResponseItem = zod.object({
   "applicationStatus": zod.union([zod.enum(['draft', 'submitted', 'under_review', 'info_required', 'approved', 'rejected', 'suspended']),zod.null()]),
   "setupStatus": zod.union([zod.enum(['not_started', 'in_progress', 'ready_for_activation', 'active']),zod.null()]),
   "payoutStatus": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
+  "payoutAccountHolderName": zod.string().nullable(),
+  "payoutHasSubaccount": zod.boolean(),
+  "payoutReviewable": zod.boolean(),
+  "settlementReady": zod.boolean(),
   "missingDocuments": zod.array(zod.string()),
   "checklist": zod.union([zod.object({
   "profileComplete": zod.boolean(),
@@ -1410,7 +1491,7 @@ export const ReviewVendorPayoutResponse = zod.object({
   "id": zod.int(),
   "storeId": zod.int(),
   "provider": zod.string(),
-  "providerReference": zod.string(),
+  "hasSubaccount": zod.boolean(),
   "status": zod.enum(['not_started', 'pending_verification', 'verified', 'action_required']),
   "accountHolderName": zod.string(),
   "accountHolderVerifiedAt": zod.coerce.date().nullable(),

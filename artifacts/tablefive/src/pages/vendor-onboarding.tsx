@@ -1,18 +1,38 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Redirect } from "wouter";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod/v4";
 import {
+  getGetVendorPayoutBanksQueryKey,
+  getGetVendorPayoutQueryKey,
   getGetVendorMenuQueryKey,
   getGetVendorOnboardingQueryKey,
+  useGetVendorPayout,
+  useGetVendorPayoutBanks,
+  useSetupVendorPayout,
+  useValidateVendorPayoutAccount,
   useActivateVendorStore,
   useGetVendorOnboarding,
   useMarkVendorOnboardingReady,
-  useRequestVendorPayoutVerification,
 } from "@workspace/api-client-react";
 import { StoreProfilePanel } from "@/components/vendor/store-profile";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
 import { errorMessage, errorStatus } from "@/lib/format";
 import { useSession, useTitle } from "@/hooks/use-session";
+
+const payoutFormSchema = z.object({
+  bankCode: z.string().min(3).max(12),
+  bankName: z.string().min(1).max(120),
+  accountHolderName: z.string().min(2).max(120),
+  accountNumber: z.string().regex(/^[0-9 ]{6,24}$/),
+  accountType: z.enum(["personal", "business"]),
+  documentType: z.enum(["identityNumber", "passportNumber", "businessRegistrationNumber"]).optional(),
+  documentNumber: z.string().max(30).optional(),
+});
+
+type PayoutFormValues = z.infer<typeof payoutFormSchema>;
 
 function ChecklistItem({ complete, title, description, action }: {
   complete: boolean;
@@ -38,8 +58,35 @@ export default function VendorOnboardingPage() {
   const onboarding = useGetVendorOnboarding({ query: { enabled: isLoaded && isSignedIn, retry: (count, error) => errorStatus(error) !== 403 && count < 2 } });
   const ready = useMarkVendorOnboardingReady();
   const activate = useActivateVendorStore();
-  const requestPayout = useRequestVendorPayoutVerification();
-  const [accountHolderName, setAccountHolderName] = useState("");
+  const payoutState = useGetVendorPayout({
+    query: {
+      enabled: isLoaded && isSignedIn && Boolean(onboarding.data),
+      queryKey: getGetVendorPayoutQueryKey(),
+      retry: (count, error) => errorStatus(error) !== 403 && count < 2,
+    },
+  });
+  const banks = useGetVendorPayoutBanks({
+    query: {
+      enabled: payoutState.data?.setupEnabled === true && payoutState.data.canSubmit,
+      queryKey: getGetVendorPayoutBanksQueryKey(),
+      retry: 1,
+    },
+  });
+  const validatePayout = useValidateVendorPayoutAccount();
+  const setupPayout = useSetupVendorPayout();
+  const [validatedDetails, setValidatedDetails] = useState<PayoutFormValues | null>(null);
+  const payoutForm = useForm<PayoutFormValues>({
+    resolver: zodResolver(payoutFormSchema),
+    defaultValues: {
+      bankCode: "",
+      bankName: "",
+      accountHolderName: "",
+      accountNumber: "",
+      accountType: "personal",
+      documentType: "identityNumber",
+      documentNumber: "",
+    },
+  });
 
   if (isLoaded && !isSignedIn) return <Redirect to="/sign-in" />;
   if (onboarding.isError && errorStatus(onboarding.error) === 403) {
@@ -52,12 +99,28 @@ export default function VendorOnboardingPage() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: getGetVendorOnboardingQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getGetVendorMenuQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetVendorPayoutQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetVendorPayoutBanksQueryKey() });
   };
-  const onPayoutSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    requestPayout.mutate({ data: { accountHolderName } }, { onSuccess: refresh });
+  const onValidatePayout = (details: PayoutFormValues) => {
+    setValidatedDetails(null);
+    validatePayout.mutate({ data: details }, {
+      onSuccess: (result) => {
+        if (result.verified) setValidatedDetails(details);
+      },
+    });
   };
-  const payout = state.payout;
+  const onSetupPayout = () => {
+    if (!validatedDetails) return;
+    setupPayout.mutate({ data: validatedDetails }, {
+      onSuccess: () => {
+        payoutForm.reset();
+        setValidatedDetails(null);
+        refresh();
+      },
+    });
+  };
+  const payout = payoutState.data;
   const payoutVerified = payout?.status === "verified";
 
   return (
@@ -95,15 +158,87 @@ export default function VendorOnboardingPage() {
 
       <section id="payout" className="mt-10 scroll-mt-24 rounded-3xl border border-border bg-card p-5 md:p-6" aria-labelledby="payout-title">
         <h2 id="payout-title" className="text-2xl font-bold">Payout setup</h2>
-        <p className="mt-2 max-w-2xl text-muted-foreground">Request a payout verification with the account-holder name. Bank details are handled through the secure payment process and are not stored in this form.</p>
-        {payoutVerified ? <p className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4 font-medium text-primary" role="status">Payout verification is complete for {payout.accountHolderName}.</p> : <>
-          {payout ? <div className="mt-4 rounded-2xl bg-secondary/60 p-4 text-sm"><p className="font-semibold">Status: {payout.status.replaceAll("_", " ")}</p>{payout.reviewMessage ? <p className="mt-1 text-destructive">{payout.reviewMessage}</p> : <p className="mt-1 text-muted-foreground">Your verification request is with the TableFive review team.</p>}</div> : null}
-          <form onSubmit={onPayoutSubmit} className="mt-5 max-w-xl">
-            <label className="block font-semibold" htmlFor="payout-account-holder">Account-holder name</label>
-            <input id="payout-account-holder" required minLength={2} maxLength={120} value={accountHolderName} onChange={(event) => setAccountHolderName(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3" data-testid="input-payout-account-holder" />
-            <button type="submit" disabled={requestPayout.isPending} className={`${btn.primary} mt-4`} data-testid="button-request-payout-verification">{requestPayout.isPending ? "Requesting..." : payout ? "Request verification again" : "Request payout verification"}</button>
-            {requestPayout.isError ? <p className="mt-3 text-sm text-destructive" role="alert">{errorMessage(requestPayout.error, "The payout request did not save.")}</p> : null}
-          </form>
+        <p className="mt-2 max-w-2xl text-muted-foreground">Bank details are sent only to the TableFive API for Paystack validation and are not stored in TableFive.</p>
+        {payoutVerified ? <div className="mt-4 rounded-2xl border border-primary/30 bg-primary/5 p-4" role="status" data-testid="status-payout-verified">
+          <p className="font-medium text-primary">Payout verification is complete for {payout.accountHolderName}.</p>
+          {!payout.settlementEnabled ? <p className="mt-2 text-sm text-muted-foreground">New orders remain paused until the marketplace settlement configuration is enabled.</p> : null}
+        </div> : <>
+          {payoutState.isError ? <p className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{errorMessage(payoutState.error, "Payout status did not load.")}</p> : null}
+          {payout ? <div className="mt-4 rounded-2xl bg-secondary/60 p-4 text-sm" data-testid="status-vendor-payout">
+            <p className="font-semibold">Status: {payout.status.replaceAll("_", " ")}</p>
+            {payout.reviewMessage ? <p className="mt-1 text-destructive">{payout.reviewMessage}</p>
+              : payout.status === "pending_verification" ? <p className="mt-1 text-muted-foreground">Your validated payout account is waiting for TableFive review.</p>
+                : payout.status === "action_required" ? <p className="mt-1 text-muted-foreground">Contact TableFive before submitting banking details again.</p>
+                  : null}
+          </div> : null}
+          {payoutState.isLoading ? <p className="mt-4 text-sm text-muted-foreground" role="status">Loading payout status…</p>
+            : payoutState.isError ? null
+              : payout?.setupEnabled ? payout.canSubmit ? <>
+            {banks.isError ? <p className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{errorMessage(banks.error, "The bank list did not load.")}</p>
+              : banks.isLoading ? <p className="mt-4 text-sm text-muted-foreground" role="status">Loading supported banks…</p>
+                : <form onSubmit={payoutForm.handleSubmit(onValidatePayout)} onChange={() => {
+                  setValidatedDetails(null);
+                  validatePayout.reset();
+                }} className="mt-5 max-w-2xl space-y-4" autoComplete="off">
+                  <label className="block font-semibold" htmlFor="payout-bank-code">Bank
+                    <select id="payout-bank-code" {...payoutForm.register("bankCode", {
+                      onChange: (event) => {
+                        const bank = banks.data?.banks.find((item) => item.code === event.target.value);
+                        payoutForm.setValue("bankName", bank?.name ?? "");
+                        setValidatedDetails(null);
+                      },
+                    })} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3" data-testid="input-payout-bank">
+                      <option value="">Choose a bank</option>
+                      {banks.data?.banks.map((bank) => <option key={bank.code} value={bank.code} disabled={!bank.verificationSupported}>
+                        {bank.verificationSupported ? bank.name : `${bank.name} (verification unavailable)`}
+                      </option>)}
+                    </select>
+                  </label>
+                  <input type="hidden" {...payoutForm.register("bankName")} />
+                  {payoutForm.formState.errors.bankCode ? <p className="text-sm text-destructive" role="alert">Choose a bank from the list.</p> : null}
+                  <label className="block font-semibold" htmlFor="payout-account-holder">Account-holder name
+                    <input id="payout-account-holder" {...payoutForm.register("accountHolderName")} maxLength={120} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3" data-testid="input-payout-account-holder" />
+                  </label>
+                  {payoutForm.formState.errors.accountHolderName ? <p className="text-sm text-destructive" role="alert">Enter the account-holder name as it appears at the bank.</p> : null}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block font-semibold" htmlFor="payout-account-type">Account type
+                      <select id="payout-account-type" {...payoutForm.register("accountType", {
+                        onChange: (event) => payoutForm.setValue("documentType", event.target.value === "business" ? "businessRegistrationNumber" : "identityNumber"),
+                      })} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3" data-testid="input-payout-account-type">
+                        <option value="personal">Personal</option><option value="business">Business</option>
+                      </select>
+                    </label>
+                    <label className="block font-semibold" htmlFor="payout-document-type">Identity document
+                      <select id="payout-document-type" {...payoutForm.register("documentType")} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3" data-testid="input-payout-document-type">
+                        <option value="identityNumber">Identity number</option>
+                        <option value="passportNumber">Passport number</option>
+                        <option value="businessRegistrationNumber">Business registration</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label className="block font-semibold" htmlFor="payout-account-number">Bank account number
+                    <input id="payout-account-number" type="password" inputMode="numeric" autoComplete="new-password" {...payoutForm.register("accountNumber")} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3" data-testid="input-payout-account-number" />
+                  </label>
+                  {payoutForm.formState.errors.accountNumber ? <p className="text-sm text-destructive" role="alert">Enter a valid account number.</p> : null}
+                  <label className="block font-semibold" htmlFor="payout-document-number">Identity or business registration number
+                    <input id="payout-document-number" type="password" autoComplete="new-password" {...payoutForm.register("documentNumber")} className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3" data-testid="input-payout-document-number" />
+                  </label>
+                  <p className="text-sm text-muted-foreground">These details are sent to Paystack for validation. TableFive does not store the account or document numbers.</p>
+                  <button type="submit" disabled={validatePayout.isPending || !banks.data?.banks.length} className={btn.primary} data-testid="button-validate-payout">
+                    {validatePayout.isPending ? "Validating…" : "Validate bank account"}
+                  </button>
+                  {validatePayout.isError ? <p className="text-sm text-destructive" role="alert">{errorMessage(validatePayout.error, "The account could not be validated.")}</p> : null}
+                  {validatePayout.data ? <div className="rounded-2xl border border-border p-4 text-sm" role="status">
+                    <p className="font-semibold">{validatePayout.data.verified ? "Bank account validation passed." : "Bank account validation did not pass."}</p>
+                    <p className="mt-1 text-muted-foreground">{validatePayout.data.message}</p>
+                    {validatedDetails ? <button type="button" onClick={onSetupPayout} disabled={setupPayout.isPending} className={`${btn.primary} mt-4`} data-testid="button-create-payout-subaccount">
+                      {setupPayout.isPending ? "Submitting…" : "Submit verified payout details"}
+                    </button> : null}
+                  </div> : null}
+                  {setupPayout.isError ? <p className="text-sm text-destructive" role="alert">{errorMessage(setupPayout.error, "Payout setup did not complete. Do not retry; contact TableFive.")}</p> : null}
+                </form>}
+          </> : <p className="mt-4 rounded-xl border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">Bank details cannot be changed while this payout request is under review. Contact TableFive if the information needs correction.</p>
+                : <p className="mt-4 rounded-xl border border-border bg-secondary/40 p-4 text-sm text-muted-foreground" role="status">Banking and subaccount setup are disabled until written Paystack settlement confirmation and the commission, delivery-fee, and refund rules are configured.</p>}
         </>}
       </section>
 

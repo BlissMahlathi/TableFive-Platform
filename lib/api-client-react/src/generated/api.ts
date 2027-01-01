@@ -54,14 +54,18 @@ import type {
   VendorApplicationInput,
   VendorApplicationReview,
   VendorApplicationState,
+  VendorBankAccountInput,
   VendorDocumentDecision,
   VendorDocumentRequirement,
   VendorDocumentRequirementInput,
   VendorMenu,
   VendorOnboardingState,
   VendorPayoutAccount,
+  VendorPayoutAccountValidation,
+  VendorPayoutBanks,
   VendorPayoutDecision,
-  VendorPayoutVerificationInput,
+  VendorPayoutSetupResponse,
+  VendorPayoutSetupState,
   VendorStore,
   VendorStoreInput,
   VendorStorefront
@@ -2839,22 +2843,22 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getActivateVendorStoreMutationOptions(options), queryClient);
     }
 
-export const getRequestVendorPayoutVerificationUrl = () => {
+export const getGetVendorPayoutBanksUrl = () => {
 
 
 
 
-  return `/api/vendor/payout/verification`
+  return `/api/vendor/payout/banks`
 }
 
-export const requestVendorPayoutVerification = async (vendorPayoutVerificationInput: VendorPayoutVerificationInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorPayoutAccount> => {
+export const getVendorPayoutBanks = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorPayoutBanks> => {
 
-  return customFetch<VendorPayoutAccount>(getRequestVendorPayoutVerificationUrl(),
+  return customFetch<VendorPayoutBanks>(getGetVendorPayoutBanksUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(vendorPayoutVerificationInput)
+    method: 'GET'
+
+
   }
 );}
 
@@ -2862,13 +2866,201 @@ export const requestVendorPayoutVerification = async (vendorPayoutVerificationIn
 
 
 
-export const getRequestVendorPayoutVerificationMutationKey = () => ['requestVendorPayoutVerification'] as const;
+export const getGetVendorPayoutBanksQueryKey = () => {
+    return [
+    `/api/vendor/payout/banks`
+    ] as const;
+    }
 
-export const getRequestVendorPayoutVerificationMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestVendorPayoutVerification>>, TError,RequestVendorPayoutVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof requestVendorPayoutVerification>>, TError,RequestVendorPayoutVerificationMutationVariables, TContext> => {
 
-const mutationKey = getRequestVendorPayoutVerificationMutationKey();
+export const getGetVendorPayoutBanksQueryOptions = <TData = Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorPayoutBanksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorPayoutBanks>>> = ({ signal }) => getVendorPayoutBanks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorPayoutBanksQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorPayoutBanks>>>
+export type GetVendorPayoutBanksQueryError = ErrorType<void>
+
+
+export function useGetVendorPayoutBanks<TData = Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorPayoutBanks>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorPayoutBanks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorPayoutBanks<TData = Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorPayoutBanks>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorPayoutBanks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorPayoutBanks<TData = Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorPayoutBanks<TData = Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayoutBanks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorPayoutBanksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetVendorPayoutUrl = () => {
+
+
+
+
+  return `/api/vendor/payout`
+}
+
+export const getVendorPayout = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorPayoutSetupState> => {
+
+  return customFetch<VendorPayoutSetupState>(getGetVendorPayoutUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorPayoutQueryKey = () => {
+    return [
+    `/api/vendor/payout`
+    ] as const;
+    }
+
+
+export const getGetVendorPayoutQueryOptions = <TData = Awaited<ReturnType<typeof getVendorPayout>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayout>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorPayoutQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorPayout>>> = ({ signal }) => getVendorPayout({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorPayout>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorPayoutQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorPayout>>>
+export type GetVendorPayoutQueryError = ErrorType<unknown>
+
+
+export function useGetVendorPayout<TData = Awaited<ReturnType<typeof getVendorPayout>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayout>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorPayout>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorPayout>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorPayout<TData = Awaited<ReturnType<typeof getVendorPayout>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayout>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorPayout>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorPayout>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorPayout<TData = Awaited<ReturnType<typeof getVendorPayout>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayout>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorPayout<TData = Awaited<ReturnType<typeof getVendorPayout>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorPayout>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorPayoutQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getValidateVendorPayoutAccountUrl = () => {
+
+
+
+
+  return `/api/vendor/payout/validate-account`
+}
+
+export const validateVendorPayoutAccount = async (vendorBankAccountInput: VendorBankAccountInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorPayoutAccountValidation> => {
+
+  return customFetch<VendorPayoutAccountValidation>(getValidateVendorPayoutAccountUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorBankAccountInput)
+  }
+);}
+
+
+
+
+
+export const getValidateVendorPayoutAccountMutationKey = () => ['validateVendorPayoutAccount'] as const;
+
+export const getValidateVendorPayoutAccountMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateVendorPayoutAccount>>, TError,ValidateVendorPayoutAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof validateVendorPayoutAccount>>, TError,ValidateVendorPayoutAccountMutationVariables, TContext> => {
+
+const mutationKey = getValidateVendorPayoutAccountMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -2878,10 +3070,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestVendorPayoutVerification>>, RequestVendorPayoutVerificationMutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateVendorPayoutAccount>>, ValidateVendorPayoutAccountMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  requestVendorPayoutVerification(data,requestOptions)
+          return  validateVendorPayoutAccount(data,requestOptions)
         }
 
 
@@ -2891,20 +3083,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type RequestVendorPayoutVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof requestVendorPayoutVerification>>>
-    export type RequestVendorPayoutVerificationMutationBody = BodyType<VendorPayoutVerificationInput>
-    export type RequestVendorPayoutVerificationMutationError = ErrorType<unknown>
-    export type RequestVendorPayoutVerificationMutationVariables = {data: BodyType<VendorPayoutVerificationInput>}
+    export type ValidateVendorPayoutAccountMutationResult = NonNullable<Awaited<ReturnType<typeof validateVendorPayoutAccount>>>
+    export type ValidateVendorPayoutAccountMutationBody = BodyType<VendorBankAccountInput>
+    export type ValidateVendorPayoutAccountMutationError = ErrorType<void>
+    export type ValidateVendorPayoutAccountMutationVariables = {data: BodyType<VendorBankAccountInput>}
 
-    export const useRequestVendorPayoutVerification = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestVendorPayoutVerification>>, TError,RequestVendorPayoutVerificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+    export const useValidateVendorPayoutAccount = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateVendorPayoutAccount>>, TError,ValidateVendorPayoutAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof requestVendorPayoutVerification>>,
+        Awaited<ReturnType<typeof validateVendorPayoutAccount>>,
         TError,
-        RequestVendorPayoutVerificationMutationVariables,
+        ValidateVendorPayoutAccountMutationVariables,
         TContext
       > => {
-      return useMutation(getRequestVendorPayoutVerificationMutationOptions(options), queryClient);
+      return useMutation(getValidateVendorPayoutAccountMutationOptions(options), queryClient);
+    }
+
+export const getSetupVendorPayoutUrl = () => {
+
+
+
+
+  return `/api/vendor/payout/setup`
+}
+
+export const setupVendorPayout = async (vendorBankAccountInput: VendorBankAccountInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorPayoutSetupResponse> => {
+
+  return customFetch<VendorPayoutSetupResponse>(getSetupVendorPayoutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorBankAccountInput)
+  }
+);}
+
+
+
+
+
+export const getSetupVendorPayoutMutationKey = () => ['setupVendorPayout'] as const;
+
+export const getSetupVendorPayoutMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setupVendorPayout>>, TError,SetupVendorPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setupVendorPayout>>, TError,SetupVendorPayoutMutationVariables, TContext> => {
+
+const mutationKey = getSetupVendorPayoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setupVendorPayout>>, SetupVendorPayoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setupVendorPayout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetupVendorPayoutMutationResult = NonNullable<Awaited<ReturnType<typeof setupVendorPayout>>>
+    export type SetupVendorPayoutMutationBody = BodyType<VendorBankAccountInput>
+    export type SetupVendorPayoutMutationError = ErrorType<void>
+    export type SetupVendorPayoutMutationVariables = {data: BodyType<VendorBankAccountInput>}
+
+    export const useSetupVendorPayout = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setupVendorPayout>>, TError,SetupVendorPayoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setupVendorPayout>>,
+        TError,
+        SetupVendorPayoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetupVendorPayoutMutationOptions(options), queryClient);
     }
 
 export const getListAdminVendorOnboardingUrl = () => {

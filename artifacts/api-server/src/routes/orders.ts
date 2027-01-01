@@ -23,7 +23,12 @@ import { allowedVendorTransitions, buildOrderTotals, canVendorTransition, type O
 import { vendorCanSell } from "../lib/vendorPayoutPolicy";
 import {
   getPaymentAdapter, initializePaystackTransaction, PaymentInitializationError,
+  shouldIgnorePaymentEvent,
 } from "../lib/paymentAdapter";
+import { calculateDynamicSplit } from "../lib/paystack";
+import {
+  configuredVendorCommissionRate, vendorPayoutOperationsEnabled,
+} from "../lib/vendorPayoutPolicy";
 import { requireAdmin, requireUser, type AppUser } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -375,8 +380,17 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
 
 // ---- Hosted Paystack payment initialization ----
 
+function jsonObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? { ...value as Record<string, unknown> }
+    : {};
+}
+
 router.post("/payments/initialize", requireUser, withRefusal(async (req, res) => {
   const user = res.locals.user as AppUser;
+  if (!vendorPayoutOperationsEnabled()) {
+    throw new Refusal(503, "Paystack split checkout is paused until settlement rules and provider confirmation are configured");
+  }
   const raw = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
   const checkoutId = parseId(raw.checkoutId);
   const callbackUrl = parseCallbackUrl(raw.callbackUrl);
@@ -396,18 +410,147 @@ router.post("/payments/initialize", requireUser, withRefusal(async (req, res) =>
   if (!payment) throw new Refusal(404, "Paystack payment not found");
   if (payment.status === "succeeded") throw new Refusal(409, "This payment is already complete");
 
+  const orderRows = await db.select({
+    order: ordersTable,
+    store: storesTable,
+    payout: vendorPayoutAccountsTable,
+  })
+    .from(ordersTable)
+    .innerJoin(storesTable, eq(ordersTable.storeId, storesTable.id))
+    .leftJoin(vendorPayoutAccountsTable, eq(ordersTable.storeId, vendorPayoutAccountsTable.storeId))
+    .where(eq(ordersTable.checkoutId, checkout.id))
+    .orderBy(asc(ordersTable.storeId));
+  if (!orderRows.length || orderRows.some(({ store, payout }) => !vendorCanSell(store, payout))) {
+    throw new Refusal(409, "Checkout is paused until every vendor has verified payout setup");
+  }
+
+  const commissionRate = configuredVendorCommissionRate();
+  const deliveryFeeAllocation = process.env.TABLEFIVE_DELIVERY_FEE_ALLOCATION;
+  if (
+    commissionRate === null
+    || (deliveryFeeAllocation !== "platform" && deliveryFeeAllocation !== "vendors")
+  ) {
+    throw new Refusal(503, "The checkout settlement allocation is not configured");
+  }
+
+  let splitResult: ReturnType<typeof calculateDynamicSplit>;
+  try {
+    splitResult = calculateDynamicSplit({
+      reference: payment.providerReference,
+      name: `TableFive checkout ${checkout.id}`,
+      deliveryFeeAllocation,
+      vendors: orderRows.map(({ order, payout }) => ({
+        storeId: order.storeId,
+        subaccountCode: payout!.providerReference,
+        foodSubtotalCents: order.subtotalCents,
+        commissionRate,
+        deliveryFeeCents: order.deliveryFeeCents,
+      })),
+    });
+  } catch {
+    throw new Refusal(409, "A valid vendor split could not be calculated for this checkout");
+  }
+  const splitTotal = splitResult.shares.reduce((sum, share) => sum + share.vendorShareCents, 0)
+    + splitResult.platformCommissionCents + splitResult.platformDeliveryFeesCents;
+  if (splitTotal !== checkout.totalCents) {
+    throw new Refusal(409, "The vendor split does not reconcile to the checkout total");
+  }
+
+  const settlementRecord = {
+    model: "subaccount_split",
+    commissionPercent: commissionRate,
+    deliveryFeeAllocation,
+    refundAllocation: process.env.TABLEFIVE_REFUND_ALLOCATION,
+    platformCommissionCents: splitResult.platformCommissionCents,
+    platformDeliveryFeesCents: splitResult.platformDeliveryFeesCents,
+    shares: splitResult.shares.map((share) => ({
+      storeId: share.storeId,
+      vendorShareCents: share.vendorShareCents,
+      platformCommissionCents: share.platformCommissionCents,
+      deliveryFeeCents: share.deliveryFeeCents,
+    })),
+  };
+
+  const claim = await db.transaction(async (tx) => {
+    const [locked] = await tx.select().from(paymentsTable)
+      .where(eq(paymentsTable.id, payment.id)).for("update");
+    if (!locked || locked.status !== "pending") {
+      throw new Refusal(409, "This payment is no longer pending");
+    }
+    const metadata = jsonObject(locked.eventMetadata);
+    const initialization = jsonObject(metadata.initialization);
+    if (initialization.status === "ready" && typeof initialization.authorizationUrl === "string") {
+      return { kind: "ready" as const, authorizationUrl: initialization.authorizationUrl };
+    }
+    if (initialization.status === "initializing" || initialization.status === "indeterminate") {
+      throw new Refusal(409, "Payment initialization needs provider reconciliation before retrying");
+    }
+    await tx.update(paymentsTable).set({
+      eventMetadata: {
+        ...metadata,
+        initialization: {
+          status: "initializing",
+          startedAt: new Date().toISOString(),
+          settlement: settlementRecord,
+        },
+      },
+      updatedAt: new Date(),
+    }).where(eq(paymentsTable.id, locked.id));
+    return { kind: "start" as const };
+  });
+  if (claim.kind === "ready") {
+    res.json({ authorizationUrl: claim.authorizationUrl, reference: payment.providerReference });
+    return;
+  }
+
   try {
     const initialization = await initializePaystackTransaction({
       amountCents: checkout.totalCents,
       reference: payment.providerReference,
       email: user.email,
       callbackUrl,
+      split: splitResult.split,
+    });
+    await db.transaction(async (tx) => {
+      const [locked] = await tx.select().from(paymentsTable)
+        .where(eq(paymentsTable.id, payment.id)).for("update");
+      if (!locked) throw new Refusal(404, "Paystack payment not found");
+      const metadata = jsonObject(locked.eventMetadata);
+      const previousInitialization = jsonObject(metadata.initialization);
+      await tx.update(paymentsTable).set({
+        eventMetadata: {
+          ...metadata,
+          initialization: {
+            ...previousInitialization,
+            status: "ready",
+            authorizationUrl: initialization.authorizationUrl,
+            reference: initialization.reference,
+          },
+        },
+        updatedAt: new Date(),
+      }).where(eq(paymentsTable.id, locked.id));
     });
     res.json({
       authorizationUrl: initialization.authorizationUrl,
       reference: initialization.reference,
     });
   } catch (error) {
+    await db.transaction(async (tx) => {
+      const [locked] = await tx.select().from(paymentsTable)
+        .where(eq(paymentsTable.id, payment.id)).for("update");
+      if (!locked) return;
+      const metadata = jsonObject(locked.eventMetadata);
+      const previousInitialization = jsonObject(metadata.initialization);
+      if (previousInitialization.status !== "ready") {
+        await tx.update(paymentsTable).set({
+          eventMetadata: {
+            ...metadata,
+            initialization: { ...previousInitialization, status: "indeterminate" },
+          },
+          updatedAt: new Date(),
+        }).where(eq(paymentsTable.id, locked.id));
+      }
+    });
     if (error instanceof PaymentInitializationError) {
       throw new Refusal(503, error.message);
     }
@@ -549,16 +692,101 @@ router.post("/payments/webhooks/:provider", withRefusal(async (req, res): Promis
     if (!checkout || checkout.paymentMethod !== "online") {
       throw new Refusal(400, "Payment does not belong to an online checkout");
     }
-    if (payment.status === "succeeded" && event.status === "succeeded") return;
+    if (shouldIgnorePaymentEvent(payment.status, event.status)) return;
     if (event.status === "succeeded" && (
       event.amountCents !== payment.amountCents || event.currency !== payment.currency
     )) {
       throw new Refusal(400, "Paystack amount or currency does not match the checkout");
     }
 
+    if (event.status === "refunded") {
+      const previousMetadata = jsonObject(payment.eventMetadata);
+      const providerMetadata = {
+        status: event.status,
+        reference: event.reference,
+        amountCents: event.amountCents,
+        currency: event.currency,
+        receivedAt: new Date().toISOString(),
+        details: event.metadata,
+      };
+      if (
+        payment.status !== "succeeded"
+        || event.amountCents !== payment.amountCents
+        || event.currency !== payment.currency
+      ) {
+        const reason = payment.status !== "succeeded"
+          ? "refund_before_confirmed_payment"
+          : "partial_or_unverified_refund";
+        const previousEvent = jsonObject(previousMetadata.lastProviderEvent);
+        const previousReconciliation = jsonObject(previousMetadata.reconciliation);
+        if (
+          previousReconciliation.required === true
+          && previousEvent.status === providerMetadata.status
+          && previousEvent.reference === providerMetadata.reference
+          && previousEvent.amountCents === providerMetadata.amountCents
+          && previousEvent.currency === providerMetadata.currency
+        ) return;
+        await tx.update(paymentsTable).set({
+          eventMetadata: {
+            ...previousMetadata,
+            lastProviderEvent: providerMetadata,
+            reconciliation: { required: true, reason, recordedAt: new Date().toISOString() },
+          },
+          updatedAt: new Date(),
+        }).where(eq(paymentsTable.id, payment.id));
+        await tx.insert(auditLogsTable).values({
+          actorUserId: checkout.customerUserId,
+          action: "payment.refund_reconciliation_required",
+          detail: `Manual review required for checkout ${payment.checkoutId}`,
+        });
+        return;
+      }
+      await tx.update(paymentsTable).set({
+        status: "refunded",
+        eventMetadata: {
+          ...previousMetadata,
+          lastProviderEvent: providerMetadata,
+          reconciliation: { required: false, recordedAt: new Date().toISOString() },
+        },
+        updatedAt: new Date(),
+      }).where(eq(paymentsTable.id, payment.id));
+      await tx.update(checkoutsTable).set({ status: "cancelled", updatedAt: new Date() })
+        .where(eq(checkoutsTable.id, payment.checkoutId));
+      const orders = await tx.select().from(ordersTable)
+        .where(eq(ordersTable.checkoutId, payment.checkoutId)).for("update");
+      for (const order of orders) {
+        if (order.status === "refunded" || order.status === "cancelled") continue;
+        await tx.update(ordersTable).set({ status: "refunded", updatedAt: new Date() })
+          .where(eq(ordersTable.id, order.id));
+        await tx.insert(orderStatusHistoryTable).values({
+          orderId: order.id,
+          status: "refunded",
+          note: "Full payment refund confirmed by provider",
+          actorUserId: null,
+        });
+      }
+      await tx.insert(auditLogsTable).values({
+        actorUserId: checkout.customerUserId,
+        action: "payment.refunded",
+        detail: `Full refund confirmed for checkout ${payment.checkoutId}`,
+      });
+      return;
+    }
+
+    const previousMetadata = jsonObject(payment.eventMetadata);
     await tx.update(paymentsTable).set({
       status: event.status,
-      eventMetadata: event.metadata,
+      eventMetadata: {
+        ...previousMetadata,
+        lastProviderEvent: {
+          status: event.status,
+          reference: event.reference,
+          amountCents: event.amountCents,
+          currency: event.currency,
+          receivedAt: new Date().toISOString(),
+          details: event.metadata,
+        },
+      },
       updatedAt: new Date(),
     }).where(eq(paymentsTable.id, payment.id));
 

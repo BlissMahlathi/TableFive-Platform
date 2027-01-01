@@ -74,6 +74,22 @@ test("merges partial drafts without exposing the raw draft JSON", () => {
 });
 
 test("builds a complete readiness checklist only when every requirement is met", () => {
+  const gateKeys = [
+    "TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED",
+    "TABLEFIVE_PAYSTACK_SETTLEMENT_CONFIRMED",
+    "TABLEFIVE_SPLIT_SETTLEMENT_ENABLED",
+    "TABLEFIVE_REFUND_ALLOCATION",
+    "TABLEFIVE_DELIVERY_FEE_ALLOCATION",
+    "TABLEFIVE_VENDOR_COMMISSION_PERCENT",
+  ];
+  const previous = Object.fromEntries(gateKeys.map((key) => [key, process.env[key]]));
+  process.env.TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED = "true";
+  process.env.TABLEFIVE_PAYSTACK_SETTLEMENT_CONFIRMED = "true";
+  process.env.TABLEFIVE_SPLIT_SETTLEMENT_ENABLED = "true";
+  process.env.TABLEFIVE_REFUND_ALLOCATION = "manual";
+  process.env.TABLEFIVE_DELIVERY_FEE_ALLOCATION = "platform";
+  process.env.TABLEFIVE_VENDOR_COMMISSION_PERCENT = "10";
+  try {
   const store = {
     id: 1,
     ownerUserId: "user-id",
@@ -94,9 +110,16 @@ test("builds a complete readiness checklist only when every requirement is met",
     openingDays: ["Monday"],
   } as StoreRow;
   const application = { termsAcceptedAt: new Date() } as ApplicationRow;
-  const payout = { status: "verified" } as PayoutRow;
+  const payout = { status: "verified", providerReference: "ACCT_test" } as PayoutRow;
   const complete = buildOnboardingChecklist(store, application, [{ isPublished: true, isAvailable: true }], payout);
   assert.deepEqual(complete.missing, []);
   const incomplete = buildOnboardingChecklist(store, application, [], undefined);
   assert.deepEqual(incomplete.missing, ["Publish at least one available dish", "Complete payout verification"]);
+  } finally {
+    for (const key of gateKeys) {
+      const value = previous[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });

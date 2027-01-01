@@ -31,6 +31,16 @@ export type DynamicSplit = {
 
 export class PaymentInitializationError extends Error {}
 
+/** Prevent replayed or stale events from moving a paid/refunded payment backwards. */
+export function shouldIgnorePaymentEvent(
+  current: "pending" | "succeeded" | "failed" | "refunded",
+  incoming: "succeeded" | "failed" | "refunded",
+): boolean {
+  return current === "refunded"
+    || (current === "succeeded" && incoming !== "refunded")
+    || (current === "failed" && incoming === "failed");
+}
+
 /**
  * Paystack HMAC-SHA512 webhook verification.
  * Reads PAYSTACK_SECRET_KEY at call time; never trusts unverified redirects.

@@ -10,6 +10,24 @@ export type BankAccountSubmission = {
   documentNumber?: string;
 };
 
+export function configuredVendorCommissionRate(): number | null {
+  const raw = process.env.TABLEFIVE_VENDOR_COMMISSION_PERCENT;
+  if (!raw?.trim()) return null;
+  const rate = Number(raw);
+  return Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : null;
+}
+
+/** Provider money movement stays off until each operational decision is explicit. */
+export function vendorPayoutOperationsEnabled(): boolean {
+  return process.env.TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED === "true"
+    && process.env.TABLEFIVE_PAYSTACK_SETTLEMENT_CONFIRMED === "true"
+    && process.env.TABLEFIVE_SPLIT_SETTLEMENT_ENABLED === "true"
+    && ["platform", "vendors", "manual"].includes(process.env.TABLEFIVE_REFUND_ALLOCATION ?? "")
+    && (process.env.TABLEFIVE_DELIVERY_FEE_ALLOCATION === "platform"
+      || process.env.TABLEFIVE_DELIVERY_FEE_ALLOCATION === "vendors")
+    && configuredVendorCommissionRate() !== null;
+}
+
 export function normalizeBankAccountSubmission(raw: unknown): BankAccountSubmission | string {
   if (!raw || typeof raw !== "object") return "Enter your banking details";
   const body = raw as Record<string, unknown>;
@@ -57,6 +75,7 @@ export function vendorCanSell(store: {
 }, payout?: { status: string; providerReference: string } | null): boolean {
   return store.status === "approved"
     && store.setupStatus === "active"
+    && vendorPayoutOperationsEnabled()
     && payout?.status === "verified"
     && payout.providerReference.startsWith("ACCT_");
 }
@@ -69,7 +88,7 @@ export function canAccessPayoutSetup(store: { status: string }): boolean {
 /** A payout setup can only begin before a request has been recorded. */
 export function canSubmitBankDetails(store: {
   status: string;
-}, payout?: { status: string; providerReference?: string } | null): boolean {
+}, payout?: { status: string } | null): boolean {
   return canAccessPayoutSetup(store)
     && (!payout || payout.status === "not_started");
 }

@@ -2,12 +2,17 @@ import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, asc, eq } from "drizzle-orm";
 import { auditLogsTable, db, storesTable, vendorPayoutAccountsTable } from "@workspace/db";
+import {
+  GetVendorPayoutBanksResponse, GetVendorPayoutResponse,
+  SetupVendorPayoutResponse, ValidateVendorPayoutAccountResponse,
+} from "@workspace/api-zod";
 import { requireUser, type AppUser } from "../middlewares/auth";
 import {
   PaystackError, createVendorSubaccount, listSouthAfricanBanks, validateSouthAfricanAccount,
 } from "../lib/paystack";
 import {
   canAccessPayoutSetup, canSubmitBankDetails, normalizeBankAccountSubmission,
+  vendorPayoutOperationsEnabled,
 } from "../lib/vendorPayoutPolicy";
 
 const router: IRouter = Router();
@@ -39,17 +44,7 @@ function withRefusal(handler: (req: Request, res: Response) => Promise<void>) {
 type Store = typeof storesTable.$inferSelect;
 type Payout = typeof vendorPayoutAccountsTable.$inferSelect;
 
-function configuredCommissionRate(): number | null {
-  const raw = process.env.TABLEFIVE_VENDOR_COMMISSION_PERCENT;
-  if (!raw?.trim()) return null;
-  const rate = Number(raw);
-  return Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : null;
-}
-
-const setupEnabled = () =>
-  process.env.TABLEFIVE_VENDOR_PAYOUT_SETUP_ENABLED === "true"
-  && process.env.PAYSTACK_SPLIT_SETTLEMENT_ENABLED === "true"
-  && configuredCommissionRate() !== null;
+const setupEnabled = vendorPayoutOperationsEnabled;
 
 async function ownStore(user: AppUser): Promise<Store> {
   if (user.role === "customer") throw new Refusal(403, "Vendor access required");
@@ -67,13 +62,15 @@ async function currentPayout(storeId: number): Promise<Payout | undefined> {
 }
 
 function payoutState(store: Store, payout: Payout | undefined) {
+  const hasSubaccount = Boolean(payout?.providerReference.startsWith("ACCT_"));
   return {
     storeId: store.id,
     status: payout?.status ?? "not_started",
     accountHolderName: payout?.accountHolderName ?? null,
     reviewMessage: payout?.reviewMessage ?? null,
-    hasSubaccount: Boolean(payout?.providerReference.startsWith("ACCT_")),
+    hasSubaccount,
     setupEnabled: setupEnabled(),
+    settlementEnabled: setupEnabled() && payout?.status === "verified" && hasSubaccount,
     canSubmit: setupEnabled() && canSubmitBankDetails(store, payout),
   };
 }
@@ -106,7 +103,7 @@ router.get("/vendor/payout/banks", requireUser, withRefusal(async (_req, res) =>
   if (!canAccessPayoutSetup(store)) throw new Refusal(403, "Payout setup is only available after approval");
   ensureSetupEnabled();
   const banks = await listSouthAfricanBanks();
-  res.json({
+  res.json(GetVendorPayoutBanksResponse.parse({
     banks: banks.map((bank) => ({
       name: bank.name,
       code: bank.code,
@@ -114,13 +111,13 @@ router.get("/vendor/payout/banks", requireUser, withRefusal(async (_req, res) =>
       supportedTypes: bank.supportedTypes,
       verificationSupported: bank.supportedTypes.length > 0,
     })),
-  });
+  }));
 }));
 
 router.get("/vendor/payout", requireUser, withRefusal(async (_req, res) => {
   const store = await ownStore(res.locals.user as AppUser);
   if (!canAccessPayoutSetup(store)) throw new Refusal(403, "Payout setup is only available after approval");
-  res.json(payoutState(store, await currentPayout(store.id)));
+  res.json(GetVendorPayoutResponse.parse(payoutState(store, await currentPayout(store.id))));
 }));
 
 router.post("/vendor/payout/validate-account", requireUser, withRefusal(async (req, res) => {
@@ -133,7 +130,7 @@ router.post("/vendor/payout/validate-account", requireUser, withRefusal(async (r
   }
   ensureSetupEnabled();
   const validation = await validateSubmission(parsed);
-  res.json({
+  res.json(ValidateVendorPayoutAccountResponse.parse({
     verified: validation.verified,
     message: validation.verificationMessage,
     checks: {
@@ -142,7 +139,7 @@ router.post("/vendor/payout/validate-account", requireUser, withRefusal(async (r
       accountAcceptsCredits: validation.accountAcceptsCredits,
       accountAcceptsDebits: validation.accountAcceptsDebits,
     },
-  });
+  }));
 }));
 
 router.post("/vendor/payout/setup", requireUser, withRefusal(async (req, res) => {
@@ -197,24 +194,31 @@ router.post("/vendor/payout/setup", requireUser, withRefusal(async (req, res) =>
       businessName: store.name,
       bankCode: parsed.bankCode,
       accountNumber: parsed.accountNumber,
-      // The marketplace commission and split settlement remain disabled until
-      // the commercial model is explicitly configured.
-      percentageCharge: configuredCommissionRate()!,
+      // Flat checkout splits calculate the platform commission explicitly.
+      // Do not also charge a subaccount percentage, which could double-charge.
+      percentageCharge: 0,
       contactEmail: store.contactEmail,
       contactName: store.ownerName,
       contactPhone: store.whatsappNumber,
       description: `${store.name} TableFive vendor payouts`,
     });
   } catch {
-    await db.update(vendorPayoutAccountsTable).set({
-      status: "action_required",
-      reviewMessage: "Provider setup did not complete. Contact TableFive before retrying.",
-      updatedAt: new Date(),
-    }).where(eq(vendorPayoutAccountsTable.id, reserved.id));
+    await db.transaction(async (tx) => {
+      await tx.update(vendorPayoutAccountsTable).set({
+        status: "action_required",
+        reviewMessage: "Provider setup did not complete. Contact TableFive before retrying.",
+        updatedAt: new Date(),
+      }).where(eq(vendorPayoutAccountsTable.id, reserved.id));
+      await tx.insert(auditLogsTable).values({
+        actorUserId: user.id,
+        action: "vendor_payout.provider_setup_failed",
+        detail: `Store ${store.id}, payout ${reserved.id}`,
+      });
+    });
     throw new Refusal(503, "Payout setup did not complete. Contact TableFive before retrying.");
   }
 
-  const updated = await db.transaction(async (tx) => {
+  const completed = await db.transaction(async (tx) => {
     const [locked] = await tx.select().from(vendorPayoutAccountsTable)
       .where(eq(vendorPayoutAccountsTable.id, reserved.id)).for("update");
     if (!locked || locked.providerReference !== reservation || locked.status !== "pending_verification") {
@@ -222,8 +226,11 @@ router.post("/vendor/payout/setup", requireUser, withRefusal(async (req, res) =>
     }
     const [row] = await tx.update(vendorPayoutAccountsTable).set({
       providerReference: subaccount.subaccountCode,
+      status: subaccount.isVerified ? "pending_verification" : "action_required",
       accountHolderVerifiedAt: new Date(),
-      reviewMessage: null,
+      reviewMessage: subaccount.isVerified
+        ? null
+        : "Paystack created a subaccount but did not confirm its verification status. Contact TableFive.",
       updatedAt: new Date(),
     }).where(eq(vendorPayoutAccountsTable.id, locked.id)).returning();
     await tx.insert(auditLogsTable).values({
@@ -234,11 +241,10 @@ router.post("/vendor/payout/setup", requireUser, withRefusal(async (req, res) =>
     return row!;
   });
 
-  res.json({
-    ...payoutState(store, updated),
+  res.json(SetupVendorPayoutResponse.parse({
+    ...payoutState(store, completed),
     validation: { verified: validation.verified, message: validation.verificationMessage },
-    settlementEnabled: false,
-  });
+  }));
 }));
 
 export default router;
