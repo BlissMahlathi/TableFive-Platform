@@ -1,1 +1,2 @@
 - [TableFive settlement state](tablefive-settlement.md) — Keep the six existing active stores listed while checkout stays blocked until settlement is approved.
+- [TableFive service setup](tablefive-services.md) — Use Cloudflare for file storage; Resend is already configured on Vercel.
