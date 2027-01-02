@@ -4,6 +4,8 @@ import {
   aggregateInventoryDemand,
   InventoryReservationError,
   reserveCartInventory,
+  shouldRestoreRefundStock,
+  shouldRestoreStock,
   type InventoryProduct,
   type InventoryReservationAdapter,
 } from "./inventoryPolicy";
@@ -124,4 +126,62 @@ test("leaves untracked stock unlimited and unchanged", async () => {
     { productId: 2, quantity: 100 },
   ], adapter));
   assert.equal(db.getProduct(2)?.stockQuantity, null);
+});
+
+test("vendor cancellation restores stock once from a non-terminal state", () => {
+  assert.equal(shouldRestoreStock("accepted", "vendor_cancellation"), true);
+  assert.equal(shouldRestoreStock("cancelled", "vendor_cancellation"), false);
+});
+
+test("payment failure restores only until the order becomes cancelled", () => {
+  assert.equal(shouldRestoreStock("pending_payment", "payment_failure"), true);
+  assert.equal(shouldRestoreStock("cancelled", "payment_failure"), false);
+});
+
+test("refund stock restoration excludes cancelled, refunded and fulfilled orders", () => {
+  for (const status of ["delivered", "completed", "cancelled", "refunded"]) {
+    assert.equal(shouldRestoreStock(status, "refund"), false);
+    assert.equal(shouldRestoreRefundStock({
+      orderStatus: status,
+      refundResolution: { kind: "full" },
+    }), false);
+  }
+  assert.equal(shouldRestoreStock("accepted", "refund"), true);
+});
+
+test("only full refund resolution restores refund stock", () => {
+  assert.equal(shouldRestoreRefundStock({
+    orderStatus: "accepted",
+    refundResolution: { kind: "full" },
+  }), true);
+  assert.equal(shouldRestoreRefundStock({
+    orderStatus: "accepted",
+    refundResolution: { kind: "partial", itemQuantities: { 7: 1 } },
+  }), false);
+  assert.equal(shouldRestoreRefundStock({
+    orderStatus: "accepted",
+    refundResolution: { kind: "ambiguous" },
+  }), false);
+});
+
+test("delayed terminal transitions cannot claim stock restoration twice", () => {
+  let status = "accepted";
+  let restorations = 0;
+  if (shouldRestoreStock(status, "vendor_cancellation")) {
+    restorations += 1;
+    status = "cancelled";
+  }
+  assert.equal(shouldRestoreStock(status, "vendor_cancellation"), false);
+  assert.equal(restorations, 1);
+});
+
+test("duplicate full refund webhook is distinguished by refunded status", () => {
+  assert.equal(shouldRestoreRefundStock({
+    orderStatus: "preparing",
+    refundResolution: { kind: "full" },
+  }), true);
+  assert.equal(shouldRestoreRefundStock({
+    orderStatus: "refunded",
+    refundResolution: { kind: "full" },
+  }), false);
 });

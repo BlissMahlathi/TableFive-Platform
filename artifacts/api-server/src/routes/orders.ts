@@ -31,7 +31,12 @@ import {
   notificationsTable,
 } from "@workspace/db";
 import { allowedVendorTransitions, buildOrderTotals, canVendorTransition, type OrderStatus } from "../lib/orderPolicy";
-import { InventoryReservationError, reserveCartInventory } from "../lib/inventoryPolicy";
+import {
+  InventoryReservationError,
+  reserveCartInventory,
+  shouldRestoreRefundStock,
+  shouldRestoreStock,
+} from "../lib/inventoryPolicy";
 import { CallbackUrlValidationError, resolvePaymentCallbackUrl } from "../lib/callbackUrl";
 import { vendorCanSell } from "../lib/vendorPayoutPolicy";
 import { refundAdjustmentType, selectUniqueRefundCandidate } from "../lib/refundPolicy";
@@ -50,7 +55,6 @@ import {
   reorderLineAvailable,
   resolveHistoricalModifier,
 } from "../lib/reorderPolicy";
-import { shouldRestoreRefundStock, shouldRestoreStock } from "../lib/inventoryPolicy";
 import { requireAdmin, requireUser, type AppUser } from "../middlewares/auth";
 
 const router: IRouter = Router();
