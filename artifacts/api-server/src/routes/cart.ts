@@ -10,7 +10,7 @@ import {
   productModifierGroupsTable,
   productsTable,
   storesTable,
-  vendorPayoutAccountsTable,
+  vendorDirectTransferAccountsTable,
 } from "@workspace/db";
 import {
   groupCartByVendor,
@@ -22,7 +22,11 @@ import {
   type CartModifierGroupRule,
 } from "../lib/cartPolicy";
 import { requireUser, type AppUser } from "../middlewares/auth";
-import { vendorCanSell } from "../lib/vendorPayoutPolicy";
+import { storeCanAcceptMarketplaceOrders } from "../lib/vendorPayoutPolicy";
+import {
+  directTransferFeatureEnabled,
+  directTransferVendorDeliveryEnabled,
+} from "../lib/manualTransferPolicy";
 
 const router: IRouter = Router();
 
@@ -136,23 +140,30 @@ async function loadProductModifierRules(productId: number): Promise<CartModifier
 }
 
 async function loadCart(userId: AppUser["id"]) {
+  const directTransferEnabled = directTransferFeatureEnabled();
   const [cart] = await db.select({ id: cartsTable.id }).from(cartsTable).where(eq(cartsTable.userId, userId));
-  if (!cart) return groupCartByVendor([]);
+  if (!cart) return {
+    ...groupCartByVendor([]),
+    directTransferEnabled,
+    directTransferDeliveryEnabled: directTransferVendorDeliveryEnabled(),
+  };
 
   const rows = await db.select({
     item: cartItemsTable,
     product: productsTable,
     store: storesTable,
-    payout: vendorPayoutAccountsTable,
   })
     .from(cartItemsTable)
     .innerJoin(productsTable, eq(cartItemsTable.productId, productsTable.id))
     .innerJoin(storesTable, eq(cartItemsTable.storeId, storesTable.id))
-    .leftJoin(vendorPayoutAccountsTable, eq(cartItemsTable.storeId, vendorPayoutAccountsTable.storeId))
     .where(eq(cartItemsTable.cartId, cart.id))
     .orderBy(asc(cartItemsTable.createdAt), asc(cartItemsTable.id));
 
-  if (!rows.length) return groupCartByVendor([]);
+  if (!rows.length) return {
+    ...groupCartByVendor([]),
+    directTransferEnabled,
+    directTransferDeliveryEnabled: directTransferVendorDeliveryEnabled(),
+  };
 
   const itemIds = rows.map((r) => r.item.id);
   const modifierRows = await db.select({
@@ -170,12 +181,12 @@ async function loadCart(userId: AppUser["id"]) {
     .where(inArray(cartItemModifiersTable.cartItemId, itemIds))
     .orderBy(asc(modifierGroupsTable.id), asc(modifierOptionsTable.sortOrder), asc(modifierOptionsTable.id));
 
-  const items: CartItemDTO[] = rows.map(({ item, product, store, payout }) => {
+  const items: CartItemDTO[] = rows.map(({ item, product, store }) => {
     const unitPriceCents = product.promoPriceCents ?? product.basePriceCents;
     const mods = modifierRows.filter((m) => m.cartItemId === item.id);
     const extrasCents = mods.reduce((sum, m) => sum + m.priceDeltaCents, 0);
     const allModsAvailable = mods.every((m) => m.isAvailable);
-    const isAvailable = vendorCanSell(store, payout)
+    const isAvailable = storeCanAcceptMarketplaceOrders(store)
       && product.isPublished && product.isAvailable && allModsAvailable;
 
     return {
@@ -205,7 +216,30 @@ async function loadCart(userId: AppUser["id"]) {
     };
   });
 
-  return groupCartByVendor(items);
+  const grouped = groupCartByVendor(items);
+  const transferAccounts = directTransferEnabled
+    ? await db.select({
+        storeId: vendorDirectTransferAccountsTable.storeId,
+        status: vendorDirectTransferAccountsTable.status,
+      }).from(vendorDirectTransferAccountsTable)
+      .where(inArray(vendorDirectTransferAccountsTable.storeId, grouped.vendors.map((vendor) => vendor.storeId)))
+    : [];
+  const transferStatusByStore = new Map(transferAccounts.map((account) => [account.storeId, account.status]));
+  return {
+    ...grouped,
+    directTransferEnabled,
+    directTransferDeliveryEnabled: directTransferVendorDeliveryEnabled(),
+    vendors: grouped.vendors.map((vendor) => {
+      const directTransferStatus = directTransferEnabled
+        ? transferStatusByStore.get(vendor.storeId) ?? "not_configured"
+        : "disabled";
+      return {
+        ...vendor,
+        directTransferStatus,
+        directTransferReady: directTransferStatus === "approved",
+      };
+    }),
+  };
 }
 
 router.get("/cart", requireUser, withRefusal(async (_req, res) => {
@@ -218,17 +252,16 @@ router.post("/cart/items", requireUser, withRefusal(async (req, res) => {
   const data = parseAddCartItem(req.body);
   if (!data) throw new Refusal(400, "Check the dish details and try again");
 
-  const [found] = await db.select({ product: productsTable, store: storesTable, payout: vendorPayoutAccountsTable })
+  const [found] = await db.select({ product: productsTable, store: storesTable })
     .from(productsTable)
     .innerJoin(storesTable, eq(productsTable.storeId, storesTable.id))
-    .leftJoin(vendorPayoutAccountsTable, eq(productsTable.storeId, vendorPayoutAccountsTable.storeId))
     .where(eq(productsTable.id, data.productId));
 
   if (!found || !found.product.isPublished) {
     throw new Refusal(404, "Dish not found");
   }
-  if (!vendorCanSell(found.store, found.payout)) {
-    throw new Refusal(409, "Ordering from this store is paused until payout setup is verified");
+  if (!storeCanAcceptMarketplaceOrders(found.store)) {
+    throw new Refusal(409, "Ordering from this store is paused until store activation is complete");
   }
   if (!found.product.isAvailable) {
     throw new Refusal(409, "This dish is currently unavailable");

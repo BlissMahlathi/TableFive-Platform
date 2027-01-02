@@ -1,12 +1,18 @@
 import { useState } from "react";
-import { Link, useLocation } from "wouter";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Clock, CreditCard, MapPin, ShieldCheck } from "lucide-react";
+import { Link } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Clock, MapPin, ShieldCheck, Landmark, Copy, CheckCircle2 } from "lucide-react";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
 import { useSession, useTitle } from "@/hooks/use-session";
-import { CART_QUERY_KEY, useCart } from "@/lib/cart";
+import { CART_QUERY_KEY } from "@/lib/cart";
 import { errorMessage, formatRand } from "@/lib/format";
-import type { PaymentMethod } from "@/lib/orders";
+import {
+  getGetCartQueryKey,
+  getListCustomerOrdersQueryKey,
+  useCreateCheckout,
+  useGetCart,
+} from "@workspace/api-client-react";
+import type { OrderRecord } from "@workspace/api-client-react";
 
 const DROP_ZONES = [
   { name: "Main Res Gate", detail: "Block B / C Quad entrance" },
@@ -22,78 +28,51 @@ const BATCH_WAVES = [
   { name: "9:00 PM Study Wave", detail: "R5 flat delivery" },
 ];
 
-type CheckoutResponse = {
-  checkout: { id: number; paymentMethod: PaymentMethod; status?: "pending" | "paid" | "cancelled" };
-  paymentMethod: PaymentMethod;
-  error?: string;
-};
-
-type InitializationResponse = {
-  authorizationUrl: string;
-  reference: string;
-  error?: string;
-};
+function TransferOrderConfirmation({ orders }: { orders: OrderRecord[] }) {
+  return (
+    <main className="shell max-w-3xl pb-16 pt-8 md:pt-12">
+      <div className="rounded-[2rem] border border-leaf/30 bg-card p-5 md:p-8">
+        <div className="flex items-start gap-3">
+          <CheckCircle2 className="mt-1 size-7 shrink-0 text-leaf" aria-hidden="true" />
+          <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-leaf">Order placed</p><h1 className="mt-1 font-display text-3xl font-extrabold">Pay each kitchen directly</h1><p className="mt-2 text-sm text-muted-foreground">Use the exact reference and amount shown for each vendor. Your order stays pending until the vendor manually confirms receipt.</p></div>
+        </div>
+        <div className="mt-6 space-y-4">
+          {orders.map((order) => (
+            <article key={order.id} className="rounded-2xl border border-border bg-background p-4">
+              <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">{order.storeName}</h2><span className="rounded-full bg-saffron/30 px-3 py-1 text-xs font-semibold capitalize">{order.bankTransfer?.status ?? "pending"}</span></div>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Exact transfer reference</p>
+              <p className="mt-1 break-all font-mono text-lg font-bold">{order.bankTransfer?.reference ?? "Available in order details"}</p>
+              <p className="mt-2 font-display text-2xl font-extrabold tabular-nums">{formatRand(order.bankTransfer?.amountCents ?? order.totalCents)}</p>
+              {order.bankTransfer?.status === "pending" && order.bankTransfer.instructions ? <dl className="mt-4 grid gap-2 rounded-xl bg-secondary/50 p-3 text-sm sm:grid-cols-2">
+                <div><dt className="text-muted-foreground">Bank</dt><dd className="font-semibold">{order.bankTransfer.instructions.bankName}</dd></div>
+                <div><dt className="text-muted-foreground">Account holder</dt><dd className="font-semibold">{order.bankTransfer.instructions.accountHolderName}</dd></div>
+                <div><dt className="text-muted-foreground">Account number</dt><dd className="font-mono font-semibold">{order.bankTransfer.instructions.accountNumber}</dd></div>
+                <div><dt className="text-muted-foreground">Account type</dt><dd className="font-semibold capitalize">{order.bankTransfer.instructions.accountType}</dd></div>
+                {order.bankTransfer.instructions.branchCode ? <div><dt className="text-muted-foreground">Branch code</dt><dd className="font-mono font-semibold">{order.bankTransfer.instructions.branchCode}</dd></div> : null}
+              </dl> : <p className="mt-3 text-sm text-muted-foreground">Transfer instructions are available on your order detail.</p>}
+              <Link href={`/orders/${order.id}`} className="mt-4 inline-flex min-h-11 items-center gap-2 font-semibold text-primary underline underline-offset-4">Open order details <Copy className="size-4" /></Link>
+            </article>
+          ))}
+        </div>
+        <Link href="/orders" className={`${btn.primary} mt-6 w-full`}>View all orders</Link>
+      </div>
+    </main>
+  );
+}
 
 export default function CheckoutPage() {
   useTitle("Checkout");
-  const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { isLoaded, isSignedIn } = useSession();
-  const cart = useCart();
+  const cart = useGetCart({
+    query: { enabled: isLoaded && isSignedIn, queryKey: getGetCartQueryKey() },
+  });
   const [fulfilmentByStore, setFulfilmentByStore] = useState<Record<number, "collection" | "delivery">>({});
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [batchWave, setBatchWave] = useState(BATCH_WAVES[0]!.name);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("online");
-  const [pendingCheckout, setPendingCheckout] = useState<CheckoutResponse["checkout"] | null>(null);
+  const [placedOrders, setPlacedOrders] = useState<OrderRecord[] | null>(null);
   const [checkoutKey] = useState(() => crypto.randomUUID());
-
-  const initialize = useMutation({
-    mutationFn: async (checkoutId: number) => {
-      const response = await fetch("/api/payments/initialize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ checkoutId, callbackUrl: `${window.location.origin}/orders` }),
-      });
-      const body = await response.json().catch(() => ({})) as InitializationResponse;
-      if (!response.ok) throw new Error(body.error ?? "Paystack could not be opened.");
-      return body;
-    },
-    onSuccess: (body) => window.location.assign(body.authorizationUrl),
-  });
-
-  const checkout = useMutation({
-    mutationFn: async () => {
-      const response = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fulfilmentByStore,
-          deliveryAddress: deliveryAddress.trim(),
-          batchWave: batchWave.trim(),
-          paymentMethod,
-          checkoutKey,
-        }),
-      });
-      const body = await response.json().catch(() => ({})) as CheckoutResponse;
-      if (!response.ok) throw new Error(body.error ?? "Checkout did not complete.");
-      return body;
-    },
-    onSuccess: (body) => {
-      void queryClient.invalidateQueries({ queryKey: ["customer-orders"] });
-      if (body.checkout.status === "paid") {
-        void queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });
-        setLocation("/orders");
-        return;
-      }
-      if (body.paymentMethod === "pay_on_delivery") {
-        void queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });
-        setLocation("/orders");
-        return;
-      }
-      setPendingCheckout(body.checkout);
-      initialize.mutate(body.checkout.id);
-    },
-  });
+  const checkout = useCreateCheckout();
 
   if (!isLoaded || (isSignedIn && cart.isLoading)) {
     return (
@@ -104,32 +83,51 @@ export default function CheckoutPage() {
     );
   }
   if (!isSignedIn) {
-    return <EmptyState heading="h1" title="Sign in to checkout" body="Sign in to save your order and pay securely." action={<Link href="/sign-in" className={btn.primary}>Sign in</Link>} />;
+    return <EmptyState heading="h1" title="Sign in to checkout" body="Sign in to place your order and keep track of each vendor transfer." action={<Link href="/sign-in" className={btn.primary}>Sign in</Link>} />;
   }
   if (cart.isError) return <ErrorState title="Your cart did not load" onRetry={() => void cart.refetch()} />;
+  if (placedOrders) return <TransferOrderConfirmation orders={placedOrders} />;
 
   const data = cart.data;
   if (!data || !data.items.length) {
     return <EmptyState heading="h1" title="Your cart is empty" body="Add a meal before heading to checkout." action={<Link href="/explore" className={btn.primary}>Explore food</Link>} />;
   }
 
+  const transferReady = data.directTransferEnabled && data.vendors.every((vendor) => vendor.directTransferReady);
   const getMethod = (storeId: number, offersCollection: boolean): "collection" | "delivery" =>
     fulfilmentByStore[storeId] ?? (offersCollection ? "collection" : "delivery");
-  const anyDelivery = data.vendors.some((vendor) => getMethod(vendor.storeId, vendor.offersCollection) === "delivery");
+  const canUseDelivery = data.directTransferDeliveryEnabled;
+  const missingCollection = !canUseDelivery && data.vendors.some((vendor) => !vendor.offersCollection);
+  const getAllowedMethod = (storeId: number, offersCollection: boolean): "collection" | "delivery" =>
+    !canUseDelivery ? "collection" : getMethod(storeId, offersCollection);
+  const anyDelivery = canUseDelivery && data.vendors.some((vendor) => getAllowedMethod(vendor.storeId, vendor.offersCollection) === "delivery");
   const deliveryFeeTotal = data.vendors.reduce(
-    (sum, vendor) => sum + (getMethod(vendor.storeId, vendor.offersCollection) === "delivery" ? vendor.deliveryFeeCents : 0),
+    (sum, vendor) => sum + (getAllowedMethod(vendor.storeId, vendor.offersCollection) === "delivery" ? vendor.deliveryFeeCents : 0),
     0,
   );
   const grandTotal = data.subtotalCents + deliveryFeeTotal;
   const hasUnavailable = data.items.some((item) => !item.isAvailable);
-  const busy = checkout.isPending || initialize.isPending;
-  const actionError = checkout.error ?? initialize.error;
-  const canSubmit = !busy && !hasUnavailable && (!anyDelivery || deliveryAddress.trim().length >= 5);
+  const busy = checkout.isPending;
+  const actionError = checkout.error;
+  const canSubmit = !busy && transferReady && !missingCollection && !hasUnavailable && (!anyDelivery || deliveryAddress.trim().length >= 5);
 
   const submit = () => {
     if (!canSubmit) return;
-    if (pendingCheckout) initialize.mutate(pendingCheckout.id);
-    else checkout.mutate();
+    checkout.mutate({
+      data: {
+        fulfilmentByStore: Object.fromEntries(data.vendors.map((vendor) => [vendor.storeId, getAllowedMethod(vendor.storeId, vendor.offersCollection)])),
+        ...(anyDelivery ? { deliveryAddress: deliveryAddress.trim(), batchWave: batchWave.trim() } : {}),
+        paymentMethod: "bank_transfer",
+        checkoutKey,
+      },
+    }, {
+      onSuccess: (response) => {
+        setPlacedOrders(response.orders);
+        void queryClient.invalidateQueries({ queryKey: getListCustomerOrdersQueryKey() });
+        void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+        void queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });
+      },
+    });
   };
 
   return (
@@ -160,10 +158,12 @@ export default function CheckoutPage() {
                 {vendor.offersCollection ? (
                   <button type="button" onClick={() => setFulfilmentByStore((current) => ({ ...current, [vendor.storeId]: "collection" }))} className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors ${getMethod(vendor.storeId, vendor.offersCollection) === "collection" ? "border-ink bg-ink text-background" : "border-input bg-background hover:bg-secondary"}`}>Collection</button>
                 ) : null}
-                {vendor.offersDelivery ? (
-                  <button type="button" onClick={() => setFulfilmentByStore((current) => ({ ...current, [vendor.storeId]: "delivery" }))} className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors ${getMethod(vendor.storeId, vendor.offersCollection) === "delivery" ? "border-ink bg-ink text-background" : "border-input bg-background hover:bg-secondary"}`}>Delivery</button>
+                  {vendor.offersDelivery && canUseDelivery ? (
+                  <button type="button" onClick={() => setFulfilmentByStore((current) => ({ ...current, [vendor.storeId]: "delivery" }))} className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition-colors ${getAllowedMethod(vendor.storeId, vendor.offersCollection) === "delivery" ? "border-ink bg-ink text-background" : "border-input bg-background hover:bg-secondary"}`}>Delivery</button>
                 ) : null}
               </div>
+              {!canUseDelivery ? <p className="w-full text-xs text-muted-foreground">Bank-transfer orders currently support collection only.</p> : null}
+              {!canUseDelivery && !vendor.offersCollection ? <p className="w-full text-xs font-semibold text-destructive">This vendor does not currently offer collection, so bank-transfer checkout cannot continue.</p> : null}
             </div>
           ))}
         </div>
@@ -171,6 +171,7 @@ export default function CheckoutPage() {
 
       {anyDelivery ? (
         <>
+          <p className="mt-4 rounded-xl bg-secondary/50 p-3 text-sm text-muted-foreground">Delivery is available only where the vendor has configured a supported delivery policy. The marketplace checks each vendor's policy when you place the order.</p>
           <section className="mt-8" aria-labelledby="drop-zone-title">
             <h2 id="drop-zone-title" className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground"><MapPin className="size-4" /> Campus drop zone</h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -216,8 +217,8 @@ export default function CheckoutPage() {
         </ul>
         <dl className="mt-2 space-y-2 border-t border-border pt-4 text-sm">
           <div className="flex justify-between"><dt className="text-muted-foreground">Food subtotal</dt><dd className="font-semibold tabular-nums">{formatRand(data.subtotalCents)}</dd></div>
-          <div className="flex justify-between"><dt className="text-muted-foreground">Campus drop fee (flat)</dt><dd className="font-semibold tabular-nums">{formatRand(deliveryFeeTotal)}</dd></div>
-          <div className="flex justify-between"><dt className="text-muted-foreground">Menu markup</dt><dd className="font-semibold tabular-nums">R0</dd></div>
+          <div className="flex justify-between"><dt className="text-muted-foreground">Vendor delivery fee</dt><dd className="font-semibold tabular-nums">{formatRand(deliveryFeeTotal)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted-foreground">TableFive commission</dt><dd className="font-semibold tabular-nums">R0</dd></div>
           <div className="flex justify-between border-t border-border pt-3 text-base font-extrabold"><dt>Total due</dt><dd className="tabular-nums">{formatRand(grandTotal)}</dd></div>
         </dl>
       </section>
@@ -225,27 +226,21 @@ export default function CheckoutPage() {
       <section className="mt-8" aria-labelledby="payment-title">
         <div className="flex items-center justify-between gap-3">
           <h2 id="payment-title" className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Payment method</h2>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground"><ShieldCheck className="size-4" /> Secured by Paystack</span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground"><ShieldCheck className="size-4" /> Manual vendor transfer</span>
         </div>
-        <div className="mt-3 space-y-3" role="radiogroup" aria-label="Payment method">
-          <button type="button" role="radio" aria-checked={paymentMethod === "online"} disabled={!!pendingCheckout} onClick={() => setPaymentMethod("online")} className={`flex w-full items-center gap-4 rounded-2xl border-2 p-4 text-left transition-colors disabled:opacity-60 ${paymentMethod === "online" ? "border-ink bg-card" : "border-border bg-card hover:border-ink"}`}>
-            <CreditCard className="size-6 shrink-0" />
-            <span className="flex-1"><span className="block font-bold">Paystack Card</span><span className="mt-1 block text-xs text-muted-foreground">Visa, Mastercard, Verve · Instant</span></span>
-            <span className={`size-5 rounded-full border-2 ${paymentMethod === "online" ? "border-ink bg-ink" : "border-input"}`} aria-hidden="true" />
-          </button>
-          <button type="button" role="radio" aria-checked={paymentMethod === "pay_on_delivery"} disabled={!!pendingCheckout} onClick={() => setPaymentMethod("pay_on_delivery")} className={`flex w-full items-center gap-4 rounded-2xl border-2 p-4 text-left transition-colors disabled:opacity-60 ${paymentMethod === "pay_on_delivery" ? "border-ink bg-card" : "border-border bg-card hover:border-ink"}`}>
-            <MapPin className="size-6 shrink-0" />
-            <span className="flex-1"><span className="block font-bold">Pay on delivery</span><span className="mt-1 block text-xs text-muted-foreground">Send the order now; pay when it arrives or is collected</span></span>
-            <span className={`size-5 rounded-full border-2 ${paymentMethod === "pay_on_delivery" ? "border-ink bg-ink" : "border-input"}`} aria-hidden="true" />
-          </button>
+        <div className="mt-3 flex items-start gap-4 rounded-2xl border-2 border-ink bg-card p-4">
+          <Landmark className="size-6 shrink-0" aria-hidden="true" />
+          <div><p className="font-bold">Bank transfer to each vendor</p><p className="mt-1 text-sm text-muted-foreground">Each kitchen has its own reference and amount. Paystack online checkout is paused. Bank transfers are confirmed manually by vendors, not by a payment provider.</p></div>
         </div>
+        {!data.directTransferEnabled ? <p className="mt-3 rounded-xl bg-secondary/60 p-4 text-sm text-muted-foreground">Bank-transfer checkout is currently disabled by the marketplace.</p>
+          : !transferReady ? <div className="mt-3 rounded-xl bg-secondary/60 p-4 text-sm text-muted-foreground"><p className="font-semibold text-foreground">A vendor account still needs approval.</p><ul className="mt-2 space-y-1">{data.vendors.filter((vendor) => !vendor.directTransferReady).map((vendor) => <li key={vendor.storeId}>{vendor.storeName}: {vendor.directTransferStatus.replaceAll("_", " ")}</li>)}</ul></div> : null}
       </section>
 
-      <button type="button" onClick={submit} disabled={!canSubmit} className={`${btn.primary} mt-8 w-full`} data-testid="button-paystack-checkout">
-        {busy ? "Opening secure checkout..." : pendingCheckout ? "Retry Paystack payment" : paymentMethod === "online" ? `Pay ${formatRand(grandTotal)} with Paystack` : `Place order · ${formatRand(grandTotal)} due on delivery`}
+      <button type="button" onClick={submit} disabled={!canSubmit} className={`${btn.primary} mt-8 w-full`} data-testid="button-bank-transfer-checkout">
+        {busy ? "Placing your order…" : `Place order · ${formatRand(grandTotal)}`}
       </button>
       <p className="mt-3 text-center text-xs text-muted-foreground">
-        {paymentMethod === "online" ? "Your order is released to the kitchen after Paystack confirms payment." : "Pay-on-delivery orders are sent to the kitchen immediately."}
+        You will receive a separate payment reference for every vendor in your cart.
       </p>
     </main>
   );

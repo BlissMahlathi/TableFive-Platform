@@ -112,9 +112,27 @@ test("does not report payout readiness before the finance policy model exists", 
   const application = { termsAcceptedAt: new Date() } as ApplicationRow;
   const payout = { status: "verified", providerReference: "ACCT_test" } as PayoutRow;
   const complete = buildOnboardingChecklist(store, application, [{ isPublished: true, isAvailable: true }], payout);
-  assert.deepEqual(complete.missing, ["Complete payout verification"]);
+  assert.deepEqual(complete.missing, ["Set up an approved payout or direct-transfer account"]);
   const incomplete = buildOnboardingChecklist(store, application, [], undefined);
-  assert.deepEqual(incomplete.missing, ["Publish at least one available dish", "Complete payout verification"]);
+  assert.deepEqual(incomplete.missing, ["Publish at least one available dish", "Set up an approved payout or direct-transfer account"]);
+  const directTransferReady = buildOnboardingChecklist(
+    store,
+    application,
+    [{ isPublished: true, isAvailable: true }],
+    undefined,
+    { status: "approved" },
+    true,
+  );
+  assert.deepEqual(directTransferReady.missing, []);
+  const directTransferDisabled = buildOnboardingChecklist(
+    store,
+    application,
+    [{ isPublished: true, isAvailable: true }],
+    undefined,
+    { status: "approved" },
+    false,
+  );
+  assert.deepEqual(directTransferDisabled.missing, ["Set up an approved payout or direct-transfer account"]);
   } finally {
     for (const key of gateKeys) {
       const value = previous[key];

@@ -7,6 +7,9 @@ test("allows valid vendor lifecycle transitions and blocks jumping ahead", () =>
   assert.equal(canVendorTransition("accepted", "preparing"), true);
   assert.equal(canVendorTransition("preparing", "ready_for_collection"), true);
   assert.equal(canVendorTransition("pending_payment", "preparing"), false);
+  assert.equal(canVendorTransition("pending_payment", "cancelled", "bank_transfer"), true);
+  assert.equal(canVendorTransition("pending_payment", "preparing", "bank_transfer"), false);
+  assert.equal(canVendorTransition("payment_confirmed", "cancelled", "bank_transfer"), false);
   assert.equal(canVendorTransition("completed", "cancelled"), false);
   assert.deepEqual(allowedVendorTransitions("delivered"), ["completed"]);
 });

@@ -14,6 +14,13 @@ export function directTransferFeatureEnabled(
   return environment.TABLEFIVE_DIRECT_TRANSFER_ENABLED === "true";
 }
 
+export function directTransferVendorDeliveryEnabled(
+  environment: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return directTransferFeatureEnabled(environment)
+    && environment.TABLEFIVE_DIRECT_TRANSFER_VENDOR_DELIVERY_ENABLED === "true";
+}
+
 export function normalizeManualTransferAccount(raw: unknown): ManualTransferAccountInput | string {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return "Enter the bank transfer details";
@@ -70,7 +77,9 @@ export function manualTransferAmount(input: {
     || !Number.isSafeInteger(input.deliveryFeeCents) || input.deliveryFeeCents < 0) {
     return null;
   }
-  if (input.fulfilmentMethod === "collection") return input.subtotalCents;
+  if (input.fulfilmentMethod === "collection") {
+    return input.deliveryFeeCents === 0 ? input.subtotalCents : null;
+  }
   if (input.deliveryResponsibleParty !== "vendor") return null;
   return input.subtotalCents + input.deliveryFeeCents;
 }

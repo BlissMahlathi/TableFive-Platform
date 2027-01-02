@@ -25,16 +25,22 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminDirectTransferAccountList,
   AdminOverview,
   AdminVendorOnboarding,
   ApiErrorBody,
   AuditEntry,
   Availability,
+  CartResponse,
   Category,
   CategoryInput,
   CategoryOrder,
+  CheckoutInput,
+  CheckoutResponse,
   DeliveryPartner,
   DeliveryPartnerInput,
+  DirectTransferAccountDecision,
+  DirectTransferAccountInput,
   FinancialPolicy,
   FinancialPolicyActivationInput,
   FinancialPolicyDraftInput,
@@ -45,6 +51,7 @@ import type {
   ManualRefundProcessingInput,
   MarketplaceHome,
   ModifierGroupInput,
+  OrderRecord,
   Product,
   ProductDetail,
   ProductInput,
@@ -70,11 +77,14 @@ import type {
   VendorApplicationReview,
   VendorApplicationState,
   VendorBankAccountInput,
+  VendorDirectTransferAccount,
+  VendorDirectTransferAccountState,
   VendorDocumentDecision,
   VendorDocumentRequirement,
   VendorDocumentRequirementInput,
   VendorMenu,
   VendorOnboardingState,
+  VendorOrderStatusInput,
   VendorPayoutAccount,
   VendorPayoutAccountValidation,
   VendorPayoutBanks,
@@ -3343,6 +3353,912 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getReviewVendorPayoutMutationOptions(options), queryClient);
+    }
+
+export const getGetVendorDirectTransferAccountUrl = () => {
+
+
+
+
+  return `/api/vendor/direct-transfer-account`
+}
+
+export const getVendorDirectTransferAccount = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorDirectTransferAccountState> => {
+
+  return customFetch<VendorDirectTransferAccountState>(getGetVendorDirectTransferAccountUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorDirectTransferAccountQueryKey = () => {
+    return [
+    `/api/vendor/direct-transfer-account`
+    ] as const;
+    }
+
+
+export const getGetVendorDirectTransferAccountQueryOptions = <TData = Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorDirectTransferAccountQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorDirectTransferAccount>>> = ({ signal }) => getVendorDirectTransferAccount({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorDirectTransferAccountQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorDirectTransferAccount>>>
+export type GetVendorDirectTransferAccountQueryError = ErrorType<void>
+
+
+export function useGetVendorDirectTransferAccount<TData = Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorDirectTransferAccount>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorDirectTransferAccount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorDirectTransferAccount<TData = Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorDirectTransferAccount>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorDirectTransferAccount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorDirectTransferAccount<TData = Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorDirectTransferAccount<TData = Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorDirectTransferAccount>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorDirectTransferAccountQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveVendorDirectTransferAccountUrl = () => {
+
+
+
+
+  return `/api/vendor/direct-transfer-account`
+}
+
+export const saveVendorDirectTransferAccount = async (directTransferAccountInput: DirectTransferAccountInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorDirectTransferAccountState> => {
+
+  return customFetch<VendorDirectTransferAccountState>(getSaveVendorDirectTransferAccountUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(directTransferAccountInput)
+  }
+);}
+
+
+
+
+
+export const getSaveVendorDirectTransferAccountMutationKey = () => ['saveVendorDirectTransferAccount'] as const;
+
+export const getSaveVendorDirectTransferAccountMutationOptions = <TError = ErrorType<ApiErrorBody | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveVendorDirectTransferAccount>>, TError,SaveVendorDirectTransferAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveVendorDirectTransferAccount>>, TError,SaveVendorDirectTransferAccountMutationVariables, TContext> => {
+
+const mutationKey = getSaveVendorDirectTransferAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveVendorDirectTransferAccount>>, SaveVendorDirectTransferAccountMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveVendorDirectTransferAccount(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveVendorDirectTransferAccountMutationResult = NonNullable<Awaited<ReturnType<typeof saveVendorDirectTransferAccount>>>
+    export type SaveVendorDirectTransferAccountMutationBody = BodyType<DirectTransferAccountInput>
+    export type SaveVendorDirectTransferAccountMutationError = ErrorType<ApiErrorBody | void>
+    export type SaveVendorDirectTransferAccountMutationVariables = {data: BodyType<DirectTransferAccountInput>}
+
+    export const useSaveVendorDirectTransferAccount = <TError = ErrorType<ApiErrorBody | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveVendorDirectTransferAccount>>, TError,SaveVendorDirectTransferAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveVendorDirectTransferAccount>>,
+        TError,
+        SaveVendorDirectTransferAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveVendorDirectTransferAccountMutationOptions(options), queryClient);
+    }
+
+export const getListAdminVendorDirectTransferAccountsUrl = () => {
+
+
+
+
+  return `/api/admin/vendor-direct-transfer-accounts`
+}
+
+export const listAdminVendorDirectTransferAccounts = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminDirectTransferAccountList> => {
+
+  return customFetch<AdminDirectTransferAccountList>(getListAdminVendorDirectTransferAccountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAdminVendorDirectTransferAccountsQueryKey = () => {
+    return [
+    `/api/admin/vendor-direct-transfer-accounts`
+    ] as const;
+    }
+
+
+export const getListAdminVendorDirectTransferAccountsQueryOptions = <TData = Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAdminVendorDirectTransferAccountsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>> = ({ signal }) => listAdminVendorDirectTransferAccounts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAdminVendorDirectTransferAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>>
+export type ListAdminVendorDirectTransferAccountsQueryError = ErrorType<void>
+
+
+export function useListAdminVendorDirectTransferAccounts<TData = Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminVendorDirectTransferAccounts<TData = Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>,
+          TError,
+          Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminVendorDirectTransferAccounts<TData = Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAdminVendorDirectTransferAccounts<TData = Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAdminVendorDirectTransferAccounts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAdminVendorDirectTransferAccountsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReviewVendorDirectTransferAccountUrl = (storeId: number,) => {
+
+
+
+
+  return `/api/admin/vendor-direct-transfer-accounts/${storeId}`
+}
+
+export const reviewVendorDirectTransferAccount = async (storeId: number,
+    directTransferAccountDecision: DirectTransferAccountDecision, options?: Parameters<typeof customFetch>[1]): Promise<VendorDirectTransferAccount> => {
+
+  return customFetch<VendorDirectTransferAccount>(getReviewVendorDirectTransferAccountUrl(storeId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(directTransferAccountDecision)
+  }
+);}
+
+
+
+
+
+export const getReviewVendorDirectTransferAccountMutationKey = () => ['reviewVendorDirectTransferAccount'] as const;
+
+export const getReviewVendorDirectTransferAccountMutationOptions = <TError = ErrorType<ApiErrorBody | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewVendorDirectTransferAccount>>, TError,ReviewVendorDirectTransferAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewVendorDirectTransferAccount>>, TError,ReviewVendorDirectTransferAccountMutationVariables, TContext> => {
+
+const mutationKey = getReviewVendorDirectTransferAccountMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewVendorDirectTransferAccount>>, ReviewVendorDirectTransferAccountMutationVariables> = (props) => {
+          const {storeId,data} = props ?? {};
+
+          return  reviewVendorDirectTransferAccount(storeId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewVendorDirectTransferAccountMutationResult = NonNullable<Awaited<ReturnType<typeof reviewVendorDirectTransferAccount>>>
+    export type ReviewVendorDirectTransferAccountMutationBody = BodyType<DirectTransferAccountDecision>
+    export type ReviewVendorDirectTransferAccountMutationError = ErrorType<ApiErrorBody | void>
+    export type ReviewVendorDirectTransferAccountMutationVariables = {storeId: number;data: BodyType<DirectTransferAccountDecision>}
+
+    export const useReviewVendorDirectTransferAccount = <TError = ErrorType<ApiErrorBody | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewVendorDirectTransferAccount>>, TError,ReviewVendorDirectTransferAccountMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewVendorDirectTransferAccount>>,
+        TError,
+        ReviewVendorDirectTransferAccountMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewVendorDirectTransferAccountMutationOptions(options), queryClient);
+    }
+
+export const getGetCartUrl = () => {
+
+
+
+
+  return `/api/cart`
+}
+
+export const getCart = async ( options?: Parameters<typeof customFetch>[1]): Promise<CartResponse> => {
+
+  return customFetch<CartResponse>(getGetCartUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCartQueryKey = () => {
+    return [
+    `/api/cart`
+    ] as const;
+    }
+
+
+export const getGetCartQueryOptions = <TData = Awaited<ReturnType<typeof getCart>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCart>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCartQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCart>>> = ({ signal }) => getCart({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCart>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCartQueryResult = NonNullable<Awaited<ReturnType<typeof getCart>>>
+export type GetCartQueryError = ErrorType<void>
+
+
+export function useGetCart<TData = Awaited<ReturnType<typeof getCart>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCart>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCart>>,
+          TError,
+          Awaited<ReturnType<typeof getCart>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCart<TData = Awaited<ReturnType<typeof getCart>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCart>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCart>>,
+          TError,
+          Awaited<ReturnType<typeof getCart>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCart<TData = Awaited<ReturnType<typeof getCart>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCart>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCart<TData = Awaited<ReturnType<typeof getCart>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCart>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCartQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCheckoutUrl = () => {
+
+
+
+
+  return `/api/checkout`
+}
+
+export const createCheckout = async (checkoutInput: CheckoutInput, options?: Parameters<typeof customFetch>[1]): Promise<CheckoutResponse> => {
+
+  return customFetch<CheckoutResponse>(getCreateCheckoutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(checkoutInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCheckoutMutationKey = () => ['createCheckout'] as const;
+
+export const getCreateCheckoutMutationOptions = <TError = ErrorType<ApiErrorBody | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckout>>, TError,CreateCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCheckout>>, TError,CreateCheckoutMutationVariables, TContext> => {
+
+const mutationKey = getCreateCheckoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCheckout>>, CreateCheckoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCheckout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof createCheckout>>>
+    export type CreateCheckoutMutationBody = BodyType<CheckoutInput>
+    export type CreateCheckoutMutationError = ErrorType<ApiErrorBody | void>
+    export type CreateCheckoutMutationVariables = {data: BodyType<CheckoutInput>}
+
+    export const useCreateCheckout = <TError = ErrorType<ApiErrorBody | void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckout>>, TError,CreateCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCheckout>>,
+        TError,
+        CreateCheckoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCheckoutMutationOptions(options), queryClient);
+    }
+
+export const getListCustomerOrdersUrl = () => {
+
+
+
+
+  return `/api/orders`
+}
+
+export const listCustomerOrders = async ( options?: Parameters<typeof customFetch>[1]): Promise<OrderRecord[]> => {
+
+  return customFetch<OrderRecord[]>(getListCustomerOrdersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomerOrdersQueryKey = () => {
+    return [
+    `/api/orders`
+    ] as const;
+    }
+
+
+export const getListCustomerOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listCustomerOrders>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomerOrdersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomerOrders>>> = ({ signal }) => listCustomerOrders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomerOrders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCustomerOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomerOrders>>>
+export type ListCustomerOrdersQueryError = ErrorType<unknown>
+
+
+export function useListCustomerOrders<TData = Awaited<ReturnType<typeof listCustomerOrders>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerOrders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCustomerOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listCustomerOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCustomerOrders<TData = Awaited<ReturnType<typeof listCustomerOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerOrders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCustomerOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listCustomerOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCustomerOrders<TData = Awaited<ReturnType<typeof listCustomerOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCustomerOrders<TData = Awaited<ReturnType<typeof listCustomerOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCustomerOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCustomerOrdersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetCustomerOrderUrl = (orderId: number,) => {
+
+
+
+
+  return `/api/orders/${orderId}`
+}
+
+export const getCustomerOrder = async (orderId: number, options?: Parameters<typeof customFetch>[1]): Promise<OrderRecord> => {
+
+  return customFetch<OrderRecord>(getGetCustomerOrderUrl(orderId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCustomerOrderQueryKey = (orderId: number,) => {
+    return [
+    `/api/orders/${orderId}`
+    ] as const;
+    }
+
+
+export const getGetCustomerOrderQueryOptions = <TData = Awaited<ReturnType<typeof getCustomerOrder>>, TError = ErrorType<void>>(orderId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerOrder>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCustomerOrderQueryKey(orderId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomerOrder>>> = ({ signal }) => getCustomerOrder(orderId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: orderId !== null && orderId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCustomerOrder>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCustomerOrderQueryResult = NonNullable<Awaited<ReturnType<typeof getCustomerOrder>>>
+export type GetCustomerOrderQueryError = ErrorType<void>
+
+
+export function useGetCustomerOrder<TData = Awaited<ReturnType<typeof getCustomerOrder>>, TError = ErrorType<void>>(
+ orderId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerOrder>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCustomerOrder>>,
+          TError,
+          Awaited<ReturnType<typeof getCustomerOrder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCustomerOrder<TData = Awaited<ReturnType<typeof getCustomerOrder>>, TError = ErrorType<void>>(
+ orderId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerOrder>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCustomerOrder>>,
+          TError,
+          Awaited<ReturnType<typeof getCustomerOrder>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCustomerOrder<TData = Awaited<ReturnType<typeof getCustomerOrder>>, TError = ErrorType<void>>(
+ orderId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerOrder>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCustomerOrder<TData = Awaited<ReturnType<typeof getCustomerOrder>>, TError = ErrorType<void>>(
+ orderId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerOrder>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCustomerOrderQueryOptions(orderId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListVendorOrdersUrl = () => {
+
+
+
+
+  return `/api/vendor/orders`
+}
+
+export const listVendorOrders = async ( options?: Parameters<typeof customFetch>[1]): Promise<OrderRecord[]> => {
+
+  return customFetch<OrderRecord[]>(getListVendorOrdersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVendorOrdersQueryKey = () => {
+    return [
+    `/api/vendor/orders`
+    ] as const;
+    }
+
+
+export const getListVendorOrdersQueryOptions = <TData = Awaited<ReturnType<typeof listVendorOrders>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVendorOrdersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVendorOrders>>> = ({ signal }) => listVendorOrders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVendorOrders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListVendorOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof listVendorOrders>>>
+export type ListVendorOrdersQueryError = ErrorType<unknown>
+
+
+export function useListVendorOrders<TData = Awaited<ReturnType<typeof listVendorOrders>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorOrders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendorOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listVendorOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorOrders<TData = Awaited<ReturnType<typeof listVendorOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorOrders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVendorOrders>>,
+          TError,
+          Awaited<ReturnType<typeof listVendorOrders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorOrders<TData = Awaited<ReturnType<typeof listVendorOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVendorOrders<TData = Awaited<ReturnType<typeof listVendorOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVendorOrders>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListVendorOrdersQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateVendorOrderStatusUrl = (orderId: number,) => {
+
+
+
+
+  return `/api/vendor/orders/${orderId}/status`
+}
+
+export const updateVendorOrderStatus = async (orderId: number,
+    vendorOrderStatusInput: VendorOrderStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<OrderRecord> => {
+
+  return customFetch<OrderRecord>(getUpdateVendorOrderStatusUrl(orderId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(vendorOrderStatusInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateVendorOrderStatusMutationKey = () => ['updateVendorOrderStatus'] as const;
+
+export const getUpdateVendorOrderStatusMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorOrderStatus>>, TError,UpdateVendorOrderStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVendorOrderStatus>>, TError,UpdateVendorOrderStatusMutationVariables, TContext> => {
+
+const mutationKey = getUpdateVendorOrderStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVendorOrderStatus>>, UpdateVendorOrderStatusMutationVariables> = (props) => {
+          const {orderId,data} = props ?? {};
+
+          return  updateVendorOrderStatus(orderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVendorOrderStatusMutationResult = NonNullable<Awaited<ReturnType<typeof updateVendorOrderStatus>>>
+    export type UpdateVendorOrderStatusMutationBody = BodyType<VendorOrderStatusInput>
+    export type UpdateVendorOrderStatusMutationError = ErrorType<void>
+    export type UpdateVendorOrderStatusMutationVariables = {orderId: number;data: BodyType<VendorOrderStatusInput>}
+
+    export const useUpdateVendorOrderStatus = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVendorOrderStatus>>, TError,UpdateVendorOrderStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateVendorOrderStatus>>,
+        TError,
+        UpdateVendorOrderStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateVendorOrderStatusMutationOptions(options), queryClient);
+    }
+
+export const getConfirmVendorDirectTransferUrl = (orderId: number,) => {
+
+
+
+
+  return `/api/vendor/orders/${orderId}/direct-transfer/confirm`
+}
+
+export const confirmVendorDirectTransfer = async (orderId: number, options?: Parameters<typeof customFetch>[1]): Promise<OrderRecord> => {
+
+  return customFetch<OrderRecord>(getConfirmVendorDirectTransferUrl(orderId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmVendorDirectTransferMutationKey = () => ['confirmVendorDirectTransfer'] as const;
+
+export const getConfirmVendorDirectTransferMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmVendorDirectTransfer>>, TError,ConfirmVendorDirectTransferMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmVendorDirectTransfer>>, TError,ConfirmVendorDirectTransferMutationVariables, TContext> => {
+
+const mutationKey = getConfirmVendorDirectTransferMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmVendorDirectTransfer>>, ConfirmVendorDirectTransferMutationVariables> = (props) => {
+          const {orderId} = props ?? {};
+
+          return  confirmVendorDirectTransfer(orderId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmVendorDirectTransferMutationResult = NonNullable<Awaited<ReturnType<typeof confirmVendorDirectTransfer>>>
+
+    export type ConfirmVendorDirectTransferMutationError = ErrorType<void>
+    export type ConfirmVendorDirectTransferMutationVariables = {orderId: number}
+
+    export const useConfirmVendorDirectTransfer = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmVendorDirectTransfer>>, TError,ConfirmVendorDirectTransferMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmVendorDirectTransfer>>,
+        TError,
+        ConfirmVendorDirectTransferMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmVendorDirectTransferMutationOptions(options), queryClient);
     }
 
 export const getListFinancialPoliciesUrl = () => {

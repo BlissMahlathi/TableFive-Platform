@@ -708,6 +708,347 @@ export interface AdminVendorOnboarding {
   checklist: VendorOnboardingChecklist | null;
 }
 
+export type PaymentMethod = typeof PaymentMethod[keyof typeof PaymentMethod];
+
+
+export const PaymentMethod = {
+  online: 'online',
+  pay_on_delivery: 'pay_on_delivery',
+  bank_transfer: 'bank_transfer',
+} as const;
+
+export type DirectTransferAccountStatus = typeof DirectTransferAccountStatus[keyof typeof DirectTransferAccountStatus];
+
+
+export const DirectTransferAccountStatus = {
+  pending_review: 'pending_review',
+  approved: 'approved',
+  action_required: 'action_required',
+} as const;
+
+export type DirectTransferAccountInputAccountType = typeof DirectTransferAccountInputAccountType[keyof typeof DirectTransferAccountInputAccountType];
+
+
+export const DirectTransferAccountInputAccountType = {
+  personal: 'personal',
+  business: 'business',
+} as const;
+
+export interface DirectTransferAccountInput {
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  bankName: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  accountHolderName: string;
+  /** @pattern ^[0-9 ]{6,24}$ */
+  accountNumber: string;
+  accountType: DirectTransferAccountInputAccountType;
+  /**
+     * @maxLength 8
+     * @pattern ^([0-9]{1,8})?$
+     */
+  branchCode?: string;
+}
+
+export type VendorDirectTransferAccountAccountType = typeof VendorDirectTransferAccountAccountType[keyof typeof VendorDirectTransferAccountAccountType];
+
+
+export const VendorDirectTransferAccountAccountType = {
+  personal: 'personal',
+  business: 'business',
+} as const;
+
+export interface VendorDirectTransferAccount {
+  id: number;
+  storeId: number;
+  storeName: string;
+  bankName: string;
+  accountHolderName: string;
+  accountNumber: string;
+  accountType: VendorDirectTransferAccountAccountType;
+  /** @nullable */
+  branchCode: string | null;
+  status: DirectTransferAccountStatus;
+  /** @nullable */
+  reviewMessage: string | null;
+  /** @nullable */
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VendorDirectTransferAccountState {
+  enabled: boolean;
+  account: VendorDirectTransferAccount | null;
+}
+
+export interface AdminDirectTransferAccountList {
+  enabled: boolean;
+  accounts: VendorDirectTransferAccount[];
+}
+
+export type DirectTransferAccountDecisionStatus = typeof DirectTransferAccountDecisionStatus[keyof typeof DirectTransferAccountDecisionStatus];
+
+
+export const DirectTransferAccountDecisionStatus = {
+  approved: 'approved',
+  action_required: 'action_required',
+} as const;
+
+export interface DirectTransferAccountDecision {
+  status: DirectTransferAccountDecisionStatus;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  reviewMessage: string | null;
+}
+
+export type DirectTransferInstructionAccountType = typeof DirectTransferInstructionAccountType[keyof typeof DirectTransferInstructionAccountType];
+
+
+export const DirectTransferInstructionAccountType = {
+  personal: 'personal',
+  business: 'business',
+} as const;
+
+export interface DirectTransferInstruction {
+  bankName: string;
+  accountHolderName: string;
+  accountNumber: string;
+  accountType: DirectTransferInstructionAccountType;
+  /** @nullable */
+  branchCode: string | null;
+}
+
+export type VendorOrderTransferStatus = typeof VendorOrderTransferStatus[keyof typeof VendorOrderTransferStatus];
+
+
+export const VendorOrderTransferStatus = {
+  pending: 'pending',
+  confirmed: 'confirmed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface VendorOrderTransfer {
+  reference: string;
+  /** @minimum 1 */
+  amountCents: number;
+  status: VendorOrderTransferStatus;
+  /** @nullable */
+  confirmedAt: string | null;
+  /** @nullable */
+  cancellationReason: string | null;
+  instructions: DirectTransferInstruction | null;
+}
+
+export type OrderItemRecordModifiersItem = {
+  id: number;
+  orderItemId: number;
+  groupName: string;
+  optionName: string;
+  priceDeltaCents: number;
+};
+
+export interface OrderItemRecord {
+  id: number;
+  /** @nullable */
+  productId: number | null;
+  productName: string;
+  unitPriceCents: number;
+  extrasCents: number;
+  quantity: number;
+  lineTotalCents: number;
+  /** @nullable */
+  instructions: string | null;
+  modifiers: OrderItemRecordModifiersItem[];
+}
+
+export interface OrderHistoryRecord {
+  id: number;
+  orderId: number;
+  status: string;
+  /** @nullable */
+  note: string | null;
+  /** @nullable */
+  actorUserId: string | null;
+  createdAt: string;
+}
+
+export type OrderRecordFulfilmentMethod = typeof OrderRecordFulfilmentMethod[keyof typeof OrderRecordFulfilmentMethod];
+
+
+export const OrderRecordFulfilmentMethod = {
+  collection: 'collection',
+  delivery: 'delivery',
+} as const;
+
+export interface OrderRecord {
+  id: number;
+  orderNumber: string;
+  checkoutId: number;
+  paymentMethod: PaymentMethod;
+  /** @nullable */
+  batchWave: string | null;
+  /** @nullable */
+  pickupPin: string | null;
+  /** @nullable */
+  runnerName: string | null;
+  /** @nullable */
+  runnerPhone: string | null;
+  storeId: number;
+  storeName: string;
+  storeSlug: string;
+  status: string;
+  fulfilmentMethod: OrderRecordFulfilmentMethod;
+  /** @nullable */
+  deliveryAddress: string | null;
+  /** @nullable */
+  deliveryInstructions: string | null;
+  subtotalCents: number;
+  /** @nullable */
+  commissionRateBps: number | null;
+  /** @nullable */
+  commissionCents: number | null;
+  deliveryFeeCents: number;
+  totalCents: number;
+  createdAt: string;
+  updatedAt: string;
+  items: OrderItemRecord[];
+  history: OrderHistoryRecord[];
+  allowedNextStatuses: string[];
+  bankTransfer: VendorOrderTransfer | null;
+}
+
+export type VendorOrderStatusInputStatus = typeof VendorOrderStatusInputStatus[keyof typeof VendorOrderStatusInputStatus];
+
+
+export const VendorOrderStatusInputStatus = {
+  received: 'received',
+  accepted: 'accepted',
+  preparing: 'preparing',
+  ready_for_collection: 'ready_for_collection',
+  awaiting_delivery: 'awaiting_delivery',
+  out_for_delivery: 'out_for_delivery',
+  delivered: 'delivered',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface VendorOrderStatusInput {
+  status: VendorOrderStatusInputStatus;
+  /** @maxLength 500 */
+  note?: string;
+  /** @maxLength 80 */
+  runnerName?: string;
+  /** @maxLength 30 */
+  runnerPhone?: string;
+  confirmNoTransferReceived?: boolean;
+}
+
+export type CartItemRecordModifiersItem = { [key: string]: unknown };
+
+export interface CartItemRecord {
+  id: number;
+  storeId: number;
+  storeName: string;
+  storeSlug: string;
+  offersDelivery: boolean;
+  offersCollection: boolean;
+  deliveryFeeCents: number;
+  productId: number;
+  productName: string;
+  /** @nullable */
+  imageUrl: string | null;
+  unitPriceCents: number;
+  extrasCents: number;
+  quantity: number;
+  lineTotalCents: number;
+  /** @nullable */
+  instructions: string | null;
+  isAvailable: boolean;
+  modifiers: CartItemRecordModifiersItem[];
+}
+
+export type CartVendorRecordDirectTransferStatus = typeof CartVendorRecordDirectTransferStatus[keyof typeof CartVendorRecordDirectTransferStatus];
+
+
+export const CartVendorRecordDirectTransferStatus = {
+  disabled: 'disabled',
+  not_configured: 'not_configured',
+  pending_review: 'pending_review',
+  approved: 'approved',
+  action_required: 'action_required',
+} as const;
+
+export interface CartVendorRecord {
+  storeId: number;
+  storeName: string;
+  storeSlug: string;
+  offersDelivery: boolean;
+  offersCollection: boolean;
+  deliveryFeeCents: number;
+  subtotalCents: number;
+  itemCount: number;
+  directTransferStatus: CartVendorRecordDirectTransferStatus;
+  directTransferReady: boolean;
+  items: CartItemRecord[];
+}
+
+export interface CartResponse {
+  items: CartItemRecord[];
+  vendors: CartVendorRecord[];
+  itemCount: number;
+  subtotalCents: number;
+  directTransferEnabled: boolean;
+  directTransferDeliveryEnabled: boolean;
+}
+
+export type CheckoutInputFulfilmentByStore = {[key: string]: 'collection' | 'delivery'};
+
+export interface CheckoutInput {
+  paymentMethod: PaymentMethod;
+  checkoutKey: string;
+  fulfilmentByStore?: CheckoutInputFulfilmentByStore;
+  /** @maxLength 300 */
+  deliveryAddress?: string;
+  /** @maxLength 300 */
+  deliveryInstructions?: string;
+  /** @maxLength 80 */
+  batchWave?: string;
+}
+
+export type CheckoutResponseCheckoutStatus = typeof CheckoutResponseCheckoutStatus[keyof typeof CheckoutResponseCheckoutStatus];
+
+
+export const CheckoutResponseCheckoutStatus = {
+  pending: 'pending',
+  paid: 'paid',
+  cancelled: 'cancelled',
+} as const;
+
+export type CheckoutResponseCheckout = {
+  id: number;
+  reference: string;
+  paymentMethod: PaymentMethod;
+  status: CheckoutResponseCheckoutStatus;
+  subtotalCents: number;
+  deliveryFeeCents: number;
+  totalCents: number;
+  currency: string;
+};
+
+export interface CheckoutResponse {
+  checkout: CheckoutResponseCheckout;
+  orders: OrderRecord[];
+  paymentMethod: PaymentMethod;
+}
+
 export type VendorDocumentDecisionStatus = typeof VendorDocumentDecisionStatus[keyof typeof VendorDocumentDecisionStatus];
 
 

@@ -95,5 +95,5 @@ CREATE INDEX IF NOT EXISTS vendor_order_transfers_store_status_idx
   ON vendor_order_transfers(store_id, status);
 
 -- Manual vendor delivery can be recorded before a commission policy is agreed.
-ALTER TABLE order_delivery_allocations
+ALTER TABLE IF EXISTS order_delivery_allocations
   ALTER COLUMN policy_version_id DROP NOT NULL;

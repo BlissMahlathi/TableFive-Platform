@@ -23,12 +23,23 @@ const VENDOR_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
   delivered: ["completed"],
 };
 
-export function allowedVendorTransitions(current: OrderStatus): OrderStatus[] {
+export function allowedVendorTransitions(
+  current: OrderStatus,
+  paymentMethod?: "online" | "pay_on_delivery" | "bank_transfer",
+): OrderStatus[] {
+  if (paymentMethod === "bank_transfer") {
+    if (current === "pending_payment") return ["cancelled"];
+    return (VENDOR_TRANSITIONS[current] ?? []).filter((status) => status !== "cancelled");
+  }
   return VENDOR_TRANSITIONS[current] ?? [];
 }
 
-export function canVendorTransition(current: OrderStatus, next: OrderStatus): boolean {
-  return allowedVendorTransitions(current).includes(next);
+export function canVendorTransition(
+  current: OrderStatus,
+  next: OrderStatus,
+  paymentMethod?: "online" | "pay_on_delivery" | "bank_transfer",
+): boolean {
+  return allowedVendorTransitions(current, paymentMethod).includes(next);
 }
 
 export function buildOrderTotals(

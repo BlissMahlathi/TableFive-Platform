@@ -1,16 +1,15 @@
 import { Link, useParams } from "wouter";
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, Clock, MessageCircle, ReceiptText, ShieldCheck } from "lucide-react";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
 import { useSession, useTitle } from "@/hooks/use-session";
 import { errorMessage, formatDate, formatRand } from "@/lib/format";
-import { orderStatusLabel, type OrderRecord } from "@/lib/orders";
-import { getListCustomerRefundCasesQueryKey, useCreateRefundCase, useListCustomerRefundCases } from "@workspace/api-client-react";
+import { orderStatusLabel } from "@/lib/orders";
+import { getGetCustomerOrderQueryKey, getListCustomerRefundCasesQueryKey, useCreateRefundCase, useGetCustomerOrder, useListCustomerRefundCases } from "@workspace/api-client-react";
 import { CaseThread } from "@/components/refund-cases";
 
-function OrderRefundWorkflow({orderId,orderTotalCents,eligible}:{orderId:number;orderTotalCents:number;eligible:boolean}) {
+function OrderRefundWorkflow({orderId,orderTotalCents,eligible,paymentMethod}:{orderId:number;orderTotalCents:number;eligible:boolean;paymentMethod:string}) {
   const client=useQueryClient();
   const cases=useListCustomerRefundCases({query:{queryKey:getListCustomerRefundCasesQueryKey()}});
   const create=useCreateRefundCase();
@@ -22,7 +21,7 @@ function OrderRefundWorkflow({orderId,orderTotalCents,eligible}:{orderId:number;
   const submit=(event:FormEvent)=>{event.preventDefault();const requested=Math.round(Number(amount)*100);if(!Number.isFinite(requested)||requested<1||requested>orderTotalCents||description.trim().length<10)return;create.mutate({orderId,data:{reasonCode,description:description.trim(),requestedAmountCents:requested}},{onSuccess:()=>{setOpen(false);setDescription("");setAmount("");void client.invalidateQueries({queryKey:getListCustomerRefundCasesQueryKey()});}});};
   return <section className="mt-8 rounded-3xl border border-border bg-card p-5 md:p-6" aria-labelledby="refund-workflow-title">
      <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Order support</p><h2 id="refund-workflow-title" className="mt-1 text-2xl font-extrabold">Refund case</h2><p className="mt-1 max-w-xl text-sm text-muted-foreground">Raise a case about this order and keep the conversation and evidence together. A case request is not a refund confirmation.</p></div>{eligible&&!open?<button type="button" onClick={()=>setOpen(true)} className={`${btn.outline} shrink-0`} data-testid="button-open-refund-case">Request review</button>:null}</div>
-     {!eligible?<p className="mt-4 rounded-xl bg-secondary/50 p-4 text-sm text-muted-foreground">Online refund cases are available after a successful payment is confirmed.</p>:null}
+      {!eligible?<p className="mt-4 rounded-xl bg-secondary/50 p-4 text-sm text-muted-foreground">{paymentMethod === "bank_transfer" ? "In-app refund requests for direct bank transfers are not available yet. Keep your transfer proof and contact TableFive support for a central review." : "Online refund cases are available after a successful payment is confirmed."}</p>:null}
     {open?<form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
       <label className="text-sm font-semibold">What went wrong?<select value={reasonCode} onChange={e=>setReasonCode(e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-input bg-background px-3" data-testid="select-refund-reason"><option value="missing_items">Missing items</option><option value="incorrect_order">Incorrect order</option><option value="quality_concern">Food quality concern</option><option value="late_delivery">Late delivery</option><option value="other">Other</option></select></label>
        <label className="text-sm font-semibold">Amount requested (R)<input required type="number" min=".01" max={(orderTotalCents/100).toFixed(2)} step=".01" value={amount} onChange={e=>setAmount(e.target.value)} className="mt-1.5 h-11 w-full rounded-xl border border-input bg-background px-3" data-testid="input-refund-amount"/></label>
@@ -35,36 +34,17 @@ function OrderRefundWorkflow({orderId,orderTotalCents,eligible}:{orderId:number;
   </section>;
 }
 
-async function fetchOrder(id: number): Promise<OrderRecord> {
-  const response = await fetch(`/api/orders/${id}`);
-  const body = await response.json().catch(() => ({})) as OrderRecord & { error?: string };
-  if (!response.ok) throw new Error(body.error ?? "Order did not load.");
-  return body;
-}
-
 export default function OrderTicketPage() {
   useTitle("Live ticket");
   const { id = "" } = useParams<{ id: string }>();
   const orderId = Number(id);
   const { isLoaded, isSignedIn } = useSession();
-  const order = useQuery({
-    queryKey: ["customer-order", orderId],
-    queryFn: () => fetchOrder(orderId),
-    enabled: isLoaded && isSignedIn && Number.isInteger(orderId) && orderId > 0,
-    refetchInterval: 5_000,
-  });
-  const initialize = useMutation({
-    mutationFn: async () => {
-      const response = await fetch("/api/payments/initialize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ checkoutId: order.data?.checkoutId, callbackUrl: `${window.location.origin}/orders` }),
-      });
-      const body = await response.json().catch(() => ({})) as { authorizationUrl?: string; error?: string };
-      if (!response.ok || !body.authorizationUrl) throw new Error(body.error ?? "Paystack could not be opened.");
-      return body;
+  const order = useGetCustomerOrder(orderId, {
+    query: {
+      queryKey: getGetCustomerOrderQueryKey(orderId),
+      enabled: isLoaded && isSignedIn && Number.isInteger(orderId) && orderId > 0,
+      refetchInterval: 5_000,
     },
-    onSuccess: (body) => window.location.assign(body.authorizationUrl!),
   });
 
   if (!isLoaded || (isSignedIn && order.isLoading)) {
@@ -77,9 +57,13 @@ export default function OrderTicketPage() {
   const record = order.data;
   if (!record) return <EmptyState heading="h1" title="Ticket not found" body="This order is not available." action={<Link href="/orders" className={btn.primary}>Back to orders</Link>} />;
 
-  const isPaid = record.paymentMethod === "online"
-    ? !["pending_payment", "cancelled", "refunded"].includes(record.status)
-    : ["delivered", "completed"].includes(record.status);
+  const isTransferPending = record.paymentMethod === "bank_transfer" && record.bankTransfer?.status === "pending";
+  const isTransferConfirmed = record.paymentMethod === "bank_transfer" && record.bankTransfer?.status === "confirmed";
+  const isPaid = record.paymentMethod === "bank_transfer"
+    ? isTransferConfirmed
+    : record.paymentMethod === "online"
+      ? !["pending_payment", "cancelled", "refunded"].includes(record.status)
+      : ["delivered", "completed"].includes(record.status);
   const isDelivery = record.fulfilmentMethod === "delivery";
   const runnerWhatsApp = record.runnerPhone
     ? `https://wa.me/${record.runnerPhone.replace(/^\+/, "")}?text=${encodeURIComponent(`Hello ${record.runnerName || "runner"}, I am collecting order ${record.orderNumber}.`)}`
@@ -99,16 +83,26 @@ export default function OrderTicketPage() {
       </div>
       <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight">Live Ticket</h1>
 
-      {record.paymentMethod === "online" && record.status === "pending_payment" ? (
-        <div className="mt-6 rounded-3xl border-2 border-saffron bg-saffron/10 p-5">
-          <p className="font-bold">Waiting for Paystack confirmation</p>
-          <p className="mt-1 text-sm text-muted-foreground">Your order has not been sent to the kitchen yet.</p>
-          {initialize.isError ? <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{errorMessage(initialize.error, "Payment could not be opened.")}</p> : null}
-          <button type="button" disabled={initialize.isPending} onClick={() => initialize.mutate()} className={`${btn.primary} mt-4 w-full`}>
-            {initialize.isPending ? "Opening Paystack..." : `Complete payment · ${formatRand(record.totalCents)}`}
-          </button>
+      {isTransferPending && record.bankTransfer?.instructions ? <section className="mt-6 rounded-3xl border-2 border-saffron bg-saffron/10 p-5" aria-labelledby="transfer-instructions-title" data-testid="panel-transfer-instructions">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Payment required · pending</p>
+        <h2 id="transfer-instructions-title" className="mt-1 font-display text-2xl font-extrabold">Transfer to {record.storeName}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Send the exact amount below to this vendor. Use the full reference exactly as shown. The vendor will manually confirm receipt; TableFive does not verify the transfer.</p>
+        <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Exact transfer reference</p>
+          <p className="mt-1 break-all font-mono text-lg font-bold" data-testid="text-transfer-reference">{record.bankTransfer.reference}</p>
+          <p className="mt-3 font-display text-3xl font-extrabold tabular-nums">{formatRand(record.bankTransfer.amountCents)}</p>
+          <dl className="mt-4 grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
+            <div><dt className="text-muted-foreground">Bank</dt><dd className="font-semibold">{record.bankTransfer.instructions.bankName}</dd></div>
+            <div><dt className="text-muted-foreground">Account holder</dt><dd className="font-semibold">{record.bankTransfer.instructions.accountHolderName}</dd></div>
+            <div><dt className="text-muted-foreground">Account number</dt><dd className="break-all font-mono font-semibold">{record.bankTransfer.instructions.accountNumber}</dd></div>
+            <div><dt className="text-muted-foreground">Account type</dt><dd className="font-semibold capitalize">{record.bankTransfer.instructions.accountType}</dd></div>
+            {record.bankTransfer.instructions.branchCode ? <div><dt className="text-muted-foreground">Branch code</dt><dd className="font-mono font-semibold">{record.bankTransfer.instructions.branchCode}</dd></div> : null}
+          </dl>
         </div>
-      ) : null}
+        <p className="mt-4 rounded-xl bg-card/70 p-3 text-sm font-semibold">Keep your proof of payment until the vendor confirms. Your order is not marked paid based on a receipt alone.</p>
+      </section> : null}
+      {record.paymentMethod === "bank_transfer" && record.bankTransfer?.status === "confirmed" ? <p className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-sm font-semibold text-primary" role="status">The vendor has manually confirmed receipt of your transfer.</p> : null}
+      {record.paymentMethod === "bank_transfer" && record.bankTransfer?.status === "cancelled" ? <p className="mt-6 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm" role="status">This order was cancelled before the vendor confirmed receiving a transfer.</p> : null}
 
       <section className="mt-6 rounded-3xl border-2 border-ink bg-card p-6 text-center" aria-labelledby="pickup-title">
         <p id="pickup-title" className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Your pickup PIN</p>
@@ -147,7 +141,7 @@ export default function OrderTicketPage() {
         <dl className="mt-4 space-y-3 text-sm">
           <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Wave</dt><dd className="text-right font-semibold">{record.batchWave || (isDelivery ? "Campus delivery" : "Collection")}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Drop zone</dt><dd className="text-right font-semibold">{record.deliveryAddress || record.storeName}</dd></div>
-          <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Payment</dt><dd className="text-right font-semibold">{record.paymentMethod === "online" ? isPaid ? "Paid via Paystack" : "Pending Paystack" : "Pay on delivery"}</dd></div>
+          <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Payment</dt><dd className="text-right font-semibold">{record.paymentMethod === "bank_transfer" ? isTransferConfirmed ? "Vendor confirmed transfer" : record.bankTransfer?.status === "cancelled" ? "Transfer cancelled" : "Pending bank transfer" : record.paymentMethod === "online" ? isPaid ? "Paid online" : "Online payment pending" : "Pay on delivery"}</dd></div>
           <div className="flex justify-between gap-4 border-t border-border pt-3 text-base font-extrabold"><dt>{isPaid ? "Total paid" : "Total due"}</dt><dd className="tabular-nums">{formatRand(record.totalCents)}</dd></div>
         </dl>
       </section>
@@ -155,6 +149,7 @@ export default function OrderTicketPage() {
          orderId={record.id}
          orderTotalCents={record.totalCents}
          eligible={record.paymentMethod === "online" && !["pending_payment", "cancelled", "refunded"].includes(record.status)}
+          paymentMethod={record.paymentMethod}
        />
 
       {runnerWhatsApp ? (
@@ -162,7 +157,7 @@ export default function OrderTicketPage() {
       ) : (
         <p className="mt-6 rounded-2xl bg-secondary/60 px-4 py-3 text-center text-sm text-muted-foreground">Runner contact has not been assigned yet.</p>
       )}
-      <p className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4" /> Status updates are confirmed by the kitchen and payment provider.</p>
+       <p className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4" /> {record.paymentMethod === "bank_transfer" ? "Transfer receipt is a manual vendor attestation, not provider-verified." : "Order status is updated by the kitchen."}</p>
     </main>
   );
 }

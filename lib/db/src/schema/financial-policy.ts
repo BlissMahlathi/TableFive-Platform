@@ -35,9 +35,7 @@ export const financialPolicyVersionsTable = pgTable("financial_policy_versions",
 
 export const vendorCommissionOverridesTable = pgTable("vendor_commission_overrides", {
   id: serial("id").primaryKey(),
-  // A manual vendor transfer can allocate vendor-paid delivery without an
-  // approved commission policy. Existing policy-backed allocations retain IDs.
-  policyVersionId: integer("policy_version_id").references(() => financialPolicyVersionsTable.id),
+  policyVersionId: integer("policy_version_id").notNull().references(() => financialPolicyVersionsTable.id),
   storeId: integer("store_id").notNull().references(() => storesTable.id),
   commissionRateBps: integer("commission_rate_bps").notNull(),
   agreementReference: text("agreement_reference").notNull(),
@@ -83,7 +81,8 @@ export const storeDeliveryPoliciesTable = pgTable("store_delivery_policies", {
 export const orderDeliveryAllocationsTable = pgTable("order_delivery_allocations", {
   id: serial("id").primaryKey(),
   orderId: integer("order_id").notNull().unique().references(() => ordersTable.id),
-  policyVersionId: integer("policy_version_id").notNull().references(() => financialPolicyVersionsTable.id),
+  // Manual vendor transfers have no approved commission-policy snapshot.
+  policyVersionId: integer("policy_version_id").references(() => financialPolicyVersionsTable.id),
   responsibleParty: deliveryResponsiblePartyEnum("responsible_party").notNull(),
   deliveryPartnerId: integer("delivery_partner_id").references(() => deliveryPartnersTable.id),
   deliveryFeeCents: integer("delivery_fee_cents").notNull(),

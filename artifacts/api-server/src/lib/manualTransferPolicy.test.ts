@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   canAcceptManualTransfer,
   directTransferFeatureEnabled,
+  directTransferVendorDeliveryEnabled,
   isSameManualTransferAccount,
   manualTransferAmount,
   manualTransferCheckoutState,
@@ -14,6 +15,14 @@ test("direct transfer requires the explicit feature gate, active store, and appr
   const account = { status: "approved" };
   assert.equal(directTransferFeatureEnabled({ TABLEFIVE_DIRECT_TRANSFER_ENABLED: "true" }), true);
   assert.equal(directTransferFeatureEnabled({ TABLEFIVE_DIRECT_TRANSFER_ENABLED: "false" }), false);
+  assert.equal(directTransferVendorDeliveryEnabled({
+    TABLEFIVE_DIRECT_TRANSFER_ENABLED: "true",
+    TABLEFIVE_DIRECT_TRANSFER_VENDOR_DELIVERY_ENABLED: "true",
+  }), true);
+  assert.equal(directTransferVendorDeliveryEnabled({
+    TABLEFIVE_DIRECT_TRANSFER_ENABLED: "true",
+    TABLEFIVE_DIRECT_TRANSFER_VENDOR_DELIVERY_ENABLED: "false",
+  }), false);
   assert.equal(canAcceptManualTransfer({ featureEnabled: false, store, account }), false);
   assert.equal(canAcceptManualTransfer({ featureEnabled: true, store: { ...store, setupStatus: "in_progress" }, account }), false);
   assert.equal(canAcceptManualTransfer({ featureEnabled: true, store, account: { status: "pending_review" } }), false);
@@ -59,10 +68,16 @@ test("manual transfers preserve the full vendor amount and reject unsupported de
   }), null);
   assert.equal(manualTransferAmount({
     subtotalCents: 10000,
-    deliveryFeeCents: 1200,
+    deliveryFeeCents: 0,
     fulfilmentMethod: "collection",
     deliveryResponsibleParty: null,
   }), 10000);
+  assert.equal(manualTransferAmount({
+    subtotalCents: 10000,
+    deliveryFeeCents: 1200,
+    fulfilmentMethod: "collection",
+    deliveryResponsibleParty: null,
+  }), null);
 });
 
 test("checkout reconciliation distinguishes partial, fully confirmed, and fully cancelled transfers", () => {

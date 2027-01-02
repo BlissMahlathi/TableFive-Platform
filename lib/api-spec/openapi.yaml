@@ -1678,6 +1678,7 @@ components:
         note: { type: string, maxLength: 500 }
         runnerName: { type: string, maxLength: 80 }
         runnerPhone: { type: string, maxLength: 30 }
+        confirmNoTransferReceived: { type: boolean }
     CartItemRecord:
       type: object
       required: [id, storeId, storeName, storeSlug, offersDelivery, offersCollection, deliveryFeeCents, productId, productName, imageUrl, unitPriceCents, extrasCents, quantity, lineTotalCents, instructions, isAvailable, modifiers]
@@ -1716,13 +1717,14 @@ components:
         items: { type: array, items: { $ref: "#/components/schemas/CartItemRecord" } }
     CartResponse:
       type: object
-      required: [items, vendors, itemCount, subtotalCents, directTransferEnabled]
+      required: [items, vendors, itemCount, subtotalCents, directTransferEnabled, directTransferDeliveryEnabled]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/CartItemRecord" } }
         vendors: { type: array, items: { $ref: "#/components/schemas/CartVendorRecord" } }
         itemCount: { type: integer }
         subtotalCents: { type: integer }
         directTransferEnabled: { type: boolean }
+        directTransferDeliveryEnabled: { type: boolean }
     CheckoutInput:
       type: object
       required: [paymentMethod, checkoutKey]

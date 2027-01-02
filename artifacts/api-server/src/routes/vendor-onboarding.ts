@@ -3,6 +3,7 @@ import { and, desc, eq, ne } from "drizzle-orm";
 import {
   auditLogsTable, db, productsTable, storesTable, usersTable, vendorApplicationDocumentsTable,
   vendorApplicationsTable, vendorDocumentRequirementsTable, vendorPayoutAccountsTable,
+  vendorDirectTransferAccountsTable,
 } from "@workspace/db";
 import {
   ListAdminVendorOnboardingResponse, ReviewVendorPayoutBody, ReviewVendorPayoutParams,
@@ -10,6 +11,7 @@ import {
 } from "@workspace/api-zod";
 import { requireAdmin, requireUser, type AppUser } from "../middlewares/auth";
 import { vendorPayoutOperationsEnabled } from "../lib/vendorPayoutPolicy";
+import { directTransferFeatureEnabled } from "../lib/manualTransferPolicy";
 import {
   buildOnboardingChecklist, onboardingState, payoutForResponse, type StoreRow,
 } from "../lib/vendorOnboarding";
@@ -98,7 +100,8 @@ router.post("/vendor/onboarding/activate", requireUser, withRefusal(async (_req,
 }));
 
 router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, res): Promise<void> => {
-  const [applicationRows, storeRows, productRows, payoutRows, requirements, documents] = await Promise.all([
+  const directTransferEnabled = directTransferFeatureEnabled();
+  const [applicationRows, storeRows, productRows, payoutRows, transferRows, requirements, documents] = await Promise.all([
     db.select({ application: vendorApplicationsTable, applicantName: usersTable.name, applicantEmail: usersTable.email })
       .from(vendorApplicationsTable)
       .innerJoin(usersTable, eq(vendorApplicationsTable.userId, usersTable.id))
@@ -110,6 +113,10 @@ router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, r
     db.select({ storeId: productsTable.storeId, isPublished: productsTable.isPublished, isAvailable: productsTable.isAvailable })
       .from(productsTable),
     db.select().from(vendorPayoutAccountsTable),
+    directTransferEnabled ? db.select({
+      storeId: vendorDirectTransferAccountsTable.storeId,
+      status: vendorDirectTransferAccountsTable.status,
+    }).from(vendorDirectTransferAccountsTable) : Promise.resolve([]),
     db.select({ id: vendorDocumentRequirementsTable.id, label: vendorDocumentRequirementsTable.label })
       .from(vendorDocumentRequirementsTable)
       .where(and(eq(vendorDocumentRequirementsTable.isActive, true), eq(vendorDocumentRequirementsTable.isRequired, true))),
@@ -127,6 +134,7 @@ router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, r
     productsByStore.set(product.storeId, [...(productsByStore.get(product.storeId) ?? []), product]);
   }
   const payoutByStore = new Map(payoutRows.map((payout) => [payout.storeId, payout]));
+  const transferStatusByStore = new Map(transferRows.map((transfer) => [transfer.storeId, transfer.status]));
   const rows: AdminVendorOnboarding[] = applicationRows.map(({ application, applicantName, applicantEmail }) => {
     const storeEntry = storeByOwner.get(application.userId);
     const store = storeEntry?.store;
@@ -155,6 +163,8 @@ router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, r
         application,
         productsByStore.get(store.id) ?? [],
         payout,
+        transferStatusByStore.has(store.id) ? { status: transferStatusByStore.get(store.id)! } : undefined,
+        directTransferEnabled,
       ) : null,
     };
   });
@@ -178,7 +188,14 @@ router.get("/admin/vendor-onboarding", requireUser, requireAdmin, async (_req, r
         && payout.providerReference.startsWith("ACCT_") && payout.accountHolderVerifiedAt),
       settlementReady: vendorPayoutOperationsEnabled(),
       missingDocuments: [],
-      checklist: buildOnboardingChecklist(store, undefined, productsByStore.get(store.id) ?? [], payout),
+      checklist: buildOnboardingChecklist(
+        store,
+        undefined,
+        productsByStore.get(store.id) ?? [],
+        payout,
+        transferStatusByStore.has(store.id) ? { status: transferStatusByStore.get(store.id)! } : undefined,
+        directTransferEnabled,
+      ),
     });
   }
   res.json(ListAdminVendorOnboardingResponse.parse(rows));

@@ -108,6 +108,7 @@ function present(value: unknown): boolean {
 export function buildOnboardingChecklist(
   store: StoreRow, application: ApplicationRow | undefined,
   products: Array<{ isPublished: boolean; isAvailable: boolean }>, payout: PayoutRow | undefined,
+  directTransferAccount?: { status: string } | null, directTransferEnabled = false,
 ): VendorOnboardingChecklist {
   const legacyActive = store.setupStatus === "active";
   const contactComplete = present(store.ownerName) && present(store.contactEmail) && present(store.whatsappNumber)
@@ -116,14 +117,15 @@ export function buildOnboardingChecklist(
   const profileComplete = present(store.name) && present(store.description) && present(store.businessType)
     && present(store.area) && present(store.opensAt) && present(store.closesAt) && (legacyActive || contactComplete);
   const menuComplete = products.some((product) => product.isPublished && product.isAvailable);
-  const payoutVerified = payout?.status === "verified"
+  const payoutVerified = (payout?.status === "verified"
     && payout.providerReference.startsWith("ACCT_")
-    && vendorPayoutOperationsEnabled();
+    && vendorPayoutOperationsEnabled())
+    || (directTransferEnabled && directTransferAccount?.status === "approved");
   const termsAccepted = legacyActive || Boolean(application?.termsAcceptedAt);
   const missing: string[] = [];
   if (!profileComplete) missing.push("Complete the business, contact, location, and operations details");
   if (!menuComplete) missing.push("Publish at least one available dish");
-  if (!payoutVerified) missing.push("Complete payout verification");
+  if (!payoutVerified) missing.push("Set up an approved payout or direct-transfer account");
   if (!termsAccepted) missing.push("Accept the vendor terms");
   return { profileComplete, menuComplete, payoutVerified, termsAccepted, missing };
 }

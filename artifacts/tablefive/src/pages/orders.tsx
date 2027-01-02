@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "wouter";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, Star } from "lucide-react";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
 import { useSession, useTitle } from "@/hooks/use-session";
 import { errorMessage, formatDate, formatRand } from "@/lib/format";
-import { orderStatusLabel, type OrderRecord } from "@/lib/orders";
+import { orderStatusLabel } from "@/lib/orders";
 import { RefundCaseList } from "@/components/refund-cases";
+import { getListCustomerOrdersQueryKey, useListCustomerOrders } from "@workspace/api-client-react";
 
 function ReviewForm({ orderId }: { orderId: number }) {
   const [rating, setRating] = useState(5);
@@ -67,20 +68,11 @@ function ReviewForm({ orderId }: { orderId: number }) {
   );
 }
 
-async function fetchOrders(): Promise<OrderRecord[]> {
-  const response = await fetch("/api/orders");
-  const body = await response.json().catch(() => ({})) as OrderRecord[] & { error?: string };
-  if (!response.ok) throw new Error(body.error ?? "Orders did not load.");
-  return body;
-}
-
 export default function OrdersPage() {
   useTitle("Your orders");
   const { isLoaded, isSignedIn } = useSession();
-  const orders = useQuery({
-    queryKey: ["customer-orders"],
-    queryFn: fetchOrders,
-    enabled: isLoaded && isSignedIn,
+  const orders = useListCustomerOrders({
+    query: { queryKey: getListCustomerOrdersQueryKey(), enabled: isLoaded && isSignedIn },
   });
 
   if (!isLoaded || (isSignedIn && orders.isLoading)) {
@@ -133,6 +125,7 @@ export default function OrdersPage() {
                   {order.fulfilmentMethod}
                   {order.deliveryAddress ? ` · ${order.deliveryAddress}` : ""}
                 </p>
+                {order.paymentMethod === "bank_transfer" ? <p className="mt-2 inline-flex rounded-full bg-saffron/30 px-3 py-1 text-xs font-semibold capitalize" data-testid={`status-order-transfer-${order.id}`}>Bank transfer · {order.bankTransfer?.status ?? "pending"}</p> : null}
               </div>
               <div className="text-right">
                 <span className="inline-flex rounded-full bg-saffron/40 px-3 py-1 text-sm font-semibold">

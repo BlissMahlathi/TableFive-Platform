@@ -1511,6 +1511,675 @@ export const ReviewVendorPayoutResponse = zod.object({
 })
 
 
+export const GetVendorDirectTransferAccountResponse = zod.object({
+  "enabled": zod.boolean(),
+  "account": zod.union([zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable(),
+  "status": zod.enum(['pending_review', 'approved', 'action_required']),
+  "reviewMessage": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+export const saveVendorDirectTransferAccountBodyBankNameMin = 2;
+export const saveVendorDirectTransferAccountBodyBankNameMax = 100;
+
+export const saveVendorDirectTransferAccountBodyAccountHolderNameMin = 2;
+export const saveVendorDirectTransferAccountBodyAccountHolderNameMax = 120;
+
+export const saveVendorDirectTransferAccountBodyAccountNumberRegExp = new RegExp('^[0-9 ]{6,24}$');
+export const saveVendorDirectTransferAccountBodyBranchCodeMax = 8;
+
+
+export const saveVendorDirectTransferAccountBodyBranchCodeRegExp = new RegExp('^([0-9]{1,8})?$');
+
+
+export const SaveVendorDirectTransferAccountBody = zod.object({
+  "bankName": zod.string().min(saveVendorDirectTransferAccountBodyBankNameMin).max(saveVendorDirectTransferAccountBodyBankNameMax),
+  "accountHolderName": zod.string().min(saveVendorDirectTransferAccountBodyAccountHolderNameMin).max(saveVendorDirectTransferAccountBodyAccountHolderNameMax),
+  "accountNumber": zod.string().regex(saveVendorDirectTransferAccountBodyAccountNumberRegExp),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().max(saveVendorDirectTransferAccountBodyBranchCodeMax).regex(saveVendorDirectTransferAccountBodyBranchCodeRegExp).optional()
+})
+
+export const SaveVendorDirectTransferAccountResponse = zod.object({
+  "enabled": zod.boolean(),
+  "account": zod.union([zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable(),
+  "status": zod.enum(['pending_review', 'approved', 'action_required']),
+  "reviewMessage": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+export const ListAdminVendorDirectTransferAccountsResponse = zod.object({
+  "enabled": zod.boolean(),
+  "accounts": zod.array(zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable(),
+  "status": zod.enum(['pending_review', 'approved', 'action_required']),
+  "reviewMessage": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+export const reviewVendorDirectTransferAccountPathStoreIdMin = 1;
+
+
+
+export const ReviewVendorDirectTransferAccountParams = zod.object({
+  "storeId": zod.coerce.number().int().min(reviewVendorDirectTransferAccountPathStoreIdMin)
+})
+
+export const reviewVendorDirectTransferAccountBodyReviewMessageMax = 1000;
+
+
+
+export const ReviewVendorDirectTransferAccountBody = zod.object({
+  "status": zod.enum(['approved', 'action_required']),
+  "reviewMessage": zod.string().max(reviewVendorDirectTransferAccountBodyReviewMessageMax).nullable()
+})
+
+export const ReviewVendorDirectTransferAccountResponse = zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable(),
+  "status": zod.enum(['pending_review', 'approved', 'action_required']),
+  "reviewMessage": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const GetCartResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int(),
+  "productId": zod.int(),
+  "productName": zod.string(),
+  "imageUrl": zod.string().nullable(),
+  "unitPriceCents": zod.int(),
+  "extrasCents": zod.int(),
+  "quantity": zod.int(),
+  "lineTotalCents": zod.int(),
+  "instructions": zod.string().nullable(),
+  "isAvailable": zod.boolean(),
+  "modifiers": zod.array(zod.looseObject({
+
+}))
+})),
+  "vendors": zod.array(zod.object({
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int(),
+  "subtotalCents": zod.int(),
+  "itemCount": zod.int(),
+  "directTransferStatus": zod.enum(['disabled', 'not_configured', 'pending_review', 'approved', 'action_required']),
+  "directTransferReady": zod.boolean(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int(),
+  "productId": zod.int(),
+  "productName": zod.string(),
+  "imageUrl": zod.string().nullable(),
+  "unitPriceCents": zod.int(),
+  "extrasCents": zod.int(),
+  "quantity": zod.int(),
+  "lineTotalCents": zod.int(),
+  "instructions": zod.string().nullable(),
+  "isAvailable": zod.boolean(),
+  "modifiers": zod.array(zod.looseObject({
+
+}))
+}))
+})),
+  "itemCount": zod.int(),
+  "subtotalCents": zod.int(),
+  "directTransferEnabled": zod.boolean(),
+  "directTransferDeliveryEnabled": zod.boolean()
+})
+
+
+export const createCheckoutBodyDeliveryAddressMax = 300;
+
+export const createCheckoutBodyDeliveryInstructionsMax = 300;
+
+export const createCheckoutBodyBatchWaveMax = 80;
+
+
+
+export const CreateCheckoutBody = zod.object({
+  "paymentMethod": zod.enum(['online', 'pay_on_delivery', 'bank_transfer']),
+  "checkoutKey": zod.uuid(),
+  "fulfilmentByStore": zod.record(zod.string(), zod.enum(['collection', 'delivery'])).optional(),
+  "deliveryAddress": zod.string().max(createCheckoutBodyDeliveryAddressMax).optional(),
+  "deliveryInstructions": zod.string().max(createCheckoutBodyDeliveryInstructionsMax).optional(),
+  "batchWave": zod.string().max(createCheckoutBodyBatchWaveMax).optional()
+})
+
+export const createCheckoutResponseOrdersItemBankTransferOneAmountCentsMin = 1;
+
+
+
+export const CreateCheckoutResponse = zod.object({
+  "checkout": zod.object({
+  "id": zod.int(),
+  "reference": zod.string(),
+  "paymentMethod": zod.enum(['online', 'pay_on_delivery', 'bank_transfer']),
+  "status": zod.enum(['pending', 'paid', 'cancelled']),
+  "subtotalCents": zod.int(),
+  "deliveryFeeCents": zod.int(),
+  "totalCents": zod.int(),
+  "currency": zod.string()
+}),
+  "orders": zod.array(zod.object({
+  "id": zod.int(),
+  "orderNumber": zod.string(),
+  "checkoutId": zod.int(),
+  "paymentMethod": zod.enum(['online', 'pay_on_delivery', 'bank_transfer']),
+  "batchWave": zod.string().nullable(),
+  "pickupPin": zod.string().nullable(),
+  "runnerName": zod.string().nullable(),
+  "runnerPhone": zod.string().nullable(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "status": zod.string(),
+  "fulfilmentMethod": zod.enum(['collection', 'delivery']),
+  "deliveryAddress": zod.string().nullable(),
+  "deliveryInstructions": zod.string().nullable(),
+  "subtotalCents": zod.int(),
+  "commissionRateBps": zod.int().nullable(),
+  "commissionCents": zod.int().nullable(),
+  "deliveryFeeCents": zod.int(),
+  "totalCents": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "productName": zod.string(),
+  "unitPriceCents": zod.int(),
+  "extrasCents": zod.int(),
+  "quantity": zod.int(),
+  "lineTotalCents": zod.int(),
+  "instructions": zod.string().nullable(),
+  "modifiers": zod.array(zod.object({
+  "id": zod.int(),
+  "orderItemId": zod.int(),
+  "groupName": zod.string(),
+  "optionName": zod.string(),
+  "priceDeltaCents": zod.int()
+}))
+})),
+  "history": zod.array(zod.object({
+  "id": zod.int(),
+  "orderId": zod.int(),
+  "status": zod.string(),
+  "note": zod.string().nullable(),
+  "actorUserId": zod.uuid().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "allowedNextStatuses": zod.array(zod.string()),
+  "bankTransfer": zod.union([zod.object({
+  "reference": zod.string(),
+  "amountCents": zod.int().min(createCheckoutResponseOrdersItemBankTransferOneAmountCentsMin),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled']),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "instructions": zod.union([zod.object({
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable()
+}),zod.null()])
+}),zod.null()])
+})),
+  "paymentMethod": zod.enum(['online', 'pay_on_delivery', 'bank_transfer'])
+})
+
+
+export const listCustomerOrdersResponseBankTransferOneAmountCentsMin = 1;
+
+
+
+export const ListCustomerOrdersResponseItem = zod.object({
+  "id": zod.int(),
+  "orderNumber": zod.string(),
+  "checkoutId": zod.int(),
+  "paymentMethod": zod.enum(['online', 'pay_on_delivery', 'bank_transfer']),
+  "batchWave": zod.string().nullable(),
+  "pickupPin": zod.string().nullable(),
+  "runnerName": zod.string().nullable(),
+  "runnerPhone": zod.string().nullable(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "status": zod.string(),
+  "fulfilmentMethod": zod.enum(['collection', 'delivery']),
+  "deliveryAddress": zod.string().nullable(),
+  "deliveryInstructions": zod.string().nullable(),
+  "subtotalCents": zod.int(),
+  "commissionRateBps": zod.int().nullable(),
+  "commissionCents": zod.int().nullable(),
+  "deliveryFeeCents": zod.int(),
+  "totalCents": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "productName": zod.string(),
+  "unitPriceCents": zod.int(),
+  "extrasCents": zod.int(),
+  "quantity": zod.int(),
+  "lineTotalCents": zod.int(),
+  "instructions": zod.string().nullable(),
+  "modifiers": zod.array(zod.object({
+  "id": zod.int(),
+  "orderItemId": zod.int(),
+  "groupName": zod.string(),
+  "optionName": zod.string(),
+  "priceDeltaCents": zod.int()
+}))
+})),
+  "history": zod.array(zod.object({
+  "id": zod.int(),
+  "orderId": zod.int(),
+  "status": zod.string(),
+  "note": zod.string().nullable(),
+  "actorUserId": zod.uuid().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "allowedNextStatuses": zod.array(zod.string()),
+  "bankTransfer": zod.union([zod.object({
+  "reference": zod.string(),
+  "amountCents": zod.int().min(listCustomerOrdersResponseBankTransferOneAmountCentsMin),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled']),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "instructions": zod.union([zod.object({
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable()
+}),zod.null()])
+}),zod.null()])
+})
+export const ListCustomerOrdersResponse = zod.array(ListCustomerOrdersResponseItem)
+
+
+export const getCustomerOrderPathOrderIdMin = 1;
+
+
+
+export const GetCustomerOrderParams = zod.object({
+  "orderId": zod.coerce.number().int().min(getCustomerOrderPathOrderIdMin)
+})
+
+export const getCustomerOrderResponseBankTransferOneAmountCentsMin = 1;
+
+
+
+export const GetCustomerOrderResponse = zod.object({
+  "id": zod.int(),
+  "orderNumber": zod.string(),
+  "checkoutId": zod.int(),
+  "paymentMethod": zod.enum(['online', 'pay_on_delivery', 'bank_transfer']),
+  "batchWave": zod.string().nullable(),
+  "pickupPin": zod.string().nullable(),
+  "runnerName": zod.string().nullable(),
+  "runnerPhone": zod.string().nullable(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "status": zod.string(),
+  "fulfilmentMethod": zod.enum(['collection', 'delivery']),
+  "deliveryAddress": zod.string().nullable(),
+  "deliveryInstructions": zod.string().nullable(),
+  "subtotalCents": zod.int(),
+  "commissionRateBps": zod.int().nullable(),
+  "commissionCents": zod.int().nullable(),
+  "deliveryFeeCents": zod.int(),
+  "totalCents": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "productName": zod.string(),
+  "unitPriceCents": zod.int(),
+  "extrasCents": zod.int(),
+  "quantity": zod.int(),
+  "lineTotalCents": zod.int(),
+  "instructions": zod.string().nullable(),
+  "modifiers": zod.array(zod.object({
+  "id": zod.int(),
+  "orderItemId": zod.int(),
+  "groupName": zod.string(),
+  "optionName": zod.string(),
+  "priceDeltaCents": zod.int()
+}))
+})),
+  "history": zod.array(zod.object({
+  "id": zod.int(),
+  "orderId": zod.int(),
+  "status": zod.string(),
+  "note": zod.string().nullable(),
+  "actorUserId": zod.uuid().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "allowedNextStatuses": zod.array(zod.string()),
+  "bankTransfer": zod.union([zod.object({
+  "reference": zod.string(),
+  "amountCents": zod.int().min(getCustomerOrderResponseBankTransferOneAmountCentsMin),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled']),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "instructions": zod.union([zod.object({
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable()
+}),zod.null()])
+}),zod.null()])
+})
+
+
+export const listVendorOrdersResponseBankTransferOneAmountCentsMin = 1;
+
+
+
+export const ListVendorOrdersResponseItem = zod.object({
+  "id": zod.int(),
+  "orderNumber": zod.string(),
+  "checkoutId": zod.int(),
+  "paymentMethod": zod.enum(['online', 'pay_on_delivery', 'bank_transfer']),
+  "batchWave": zod.string().nullable(),
+  "pickupPin": zod.string().nullable(),
+  "runnerName": zod.string().nullable(),
+  "runnerPhone": zod.string().nullable(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "status": zod.string(),
+  "fulfilmentMethod": zod.enum(['collection', 'delivery']),
+  "deliveryAddress": zod.string().nullable(),
+  "deliveryInstructions": zod.string().nullable(),
+  "subtotalCents": zod.int(),
+  "commissionRateBps": zod.int().nullable(),
+  "commissionCents": zod.int().nullable(),
+  "deliveryFeeCents": zod.int(),
+  "totalCents": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "productName": zod.string(),
+  "unitPriceCents": zod.int(),
+  "extrasCents": zod.int(),
+  "quantity": zod.int(),
+  "lineTotalCents": zod.int(),
+  "instructions": zod.string().nullable(),
+  "modifiers": zod.array(zod.object({
+  "id": zod.int(),
+  "orderItemId": zod.int(),
+  "groupName": zod.string(),
+  "optionName": zod.string(),
+  "priceDeltaCents": zod.int()
+}))
+})),
+  "history": zod.array(zod.object({
+  "id": zod.int(),
+  "orderId": zod.int(),
+  "status": zod.string(),
+  "note": zod.string().nullable(),
+  "actorUserId": zod.uuid().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "allowedNextStatuses": zod.array(zod.string()),
+  "bankTransfer": zod.union([zod.object({
+  "reference": zod.string(),
+  "amountCents": zod.int().min(listVendorOrdersResponseBankTransferOneAmountCentsMin),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled']),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "instructions": zod.union([zod.object({
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable()
+}),zod.null()])
+}),zod.null()])
+})
+export const ListVendorOrdersResponse = zod.array(ListVendorOrdersResponseItem)
+
+
+export const updateVendorOrderStatusPathOrderIdMin = 1;
+
+
+
+export const UpdateVendorOrderStatusParams = zod.object({
+  "orderId": zod.coerce.number().int().min(updateVendorOrderStatusPathOrderIdMin)
+})
+
+export const updateVendorOrderStatusBodyNoteMax = 500;
+
+export const updateVendorOrderStatusBodyRunnerNameMax = 80;
+
+export const updateVendorOrderStatusBodyRunnerPhoneMax = 30;
+
+
+
+export const UpdateVendorOrderStatusBody = zod.object({
+  "status": zod.enum(['received', 'accepted', 'preparing', 'ready_for_collection', 'awaiting_delivery', 'out_for_delivery', 'delivered', 'completed', 'cancelled']),
+  "note": zod.string().max(updateVendorOrderStatusBodyNoteMax).optional(),
+  "runnerName": zod.string().max(updateVendorOrderStatusBodyRunnerNameMax).optional(),
+  "runnerPhone": zod.string().max(updateVendorOrderStatusBodyRunnerPhoneMax).optional(),
+  "confirmNoTransferReceived": zod.boolean().optional()
+})
+
+export const updateVendorOrderStatusResponseBankTransferOneAmountCentsMin = 1;
+
+
+
+export const UpdateVendorOrderStatusResponse = zod.object({
+  "id": zod.int(),
+  "orderNumber": zod.string(),
+  "checkoutId": zod.int(),
+  "paymentMethod": zod.enum(['online', 'pay_on_delivery', 'bank_transfer']),
+  "batchWave": zod.string().nullable(),
+  "pickupPin": zod.string().nullable(),
+  "runnerName": zod.string().nullable(),
+  "runnerPhone": zod.string().nullable(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "status": zod.string(),
+  "fulfilmentMethod": zod.enum(['collection', 'delivery']),
+  "deliveryAddress": zod.string().nullable(),
+  "deliveryInstructions": zod.string().nullable(),
+  "subtotalCents": zod.int(),
+  "commissionRateBps": zod.int().nullable(),
+  "commissionCents": zod.int().nullable(),
+  "deliveryFeeCents": zod.int(),
+  "totalCents": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "productName": zod.string(),
+  "unitPriceCents": zod.int(),
+  "extrasCents": zod.int(),
+  "quantity": zod.int(),
+  "lineTotalCents": zod.int(),
+  "instructions": zod.string().nullable(),
+  "modifiers": zod.array(zod.object({
+  "id": zod.int(),
+  "orderItemId": zod.int(),
+  "groupName": zod.string(),
+  "optionName": zod.string(),
+  "priceDeltaCents": zod.int()
+}))
+})),
+  "history": zod.array(zod.object({
+  "id": zod.int(),
+  "orderId": zod.int(),
+  "status": zod.string(),
+  "note": zod.string().nullable(),
+  "actorUserId": zod.uuid().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "allowedNextStatuses": zod.array(zod.string()),
+  "bankTransfer": zod.union([zod.object({
+  "reference": zod.string(),
+  "amountCents": zod.int().min(updateVendorOrderStatusResponseBankTransferOneAmountCentsMin),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled']),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "instructions": zod.union([zod.object({
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable()
+}),zod.null()])
+}),zod.null()])
+})
+
+
+export const confirmVendorDirectTransferPathOrderIdMin = 1;
+
+
+
+export const ConfirmVendorDirectTransferParams = zod.object({
+  "orderId": zod.coerce.number().int().min(confirmVendorDirectTransferPathOrderIdMin)
+})
+
+export const confirmVendorDirectTransferResponseBankTransferOneAmountCentsMin = 1;
+
+
+
+export const ConfirmVendorDirectTransferResponse = zod.object({
+  "id": zod.int(),
+  "orderNumber": zod.string(),
+  "checkoutId": zod.int(),
+  "paymentMethod": zod.enum(['online', 'pay_on_delivery', 'bank_transfer']),
+  "batchWave": zod.string().nullable(),
+  "pickupPin": zod.string().nullable(),
+  "runnerName": zod.string().nullable(),
+  "runnerPhone": zod.string().nullable(),
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "storeSlug": zod.string(),
+  "status": zod.string(),
+  "fulfilmentMethod": zod.enum(['collection', 'delivery']),
+  "deliveryAddress": zod.string().nullable(),
+  "deliveryInstructions": zod.string().nullable(),
+  "subtotalCents": zod.int(),
+  "commissionRateBps": zod.int().nullable(),
+  "commissionCents": zod.int().nullable(),
+  "deliveryFeeCents": zod.int(),
+  "totalCents": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "productId": zod.int().nullable(),
+  "productName": zod.string(),
+  "unitPriceCents": zod.int(),
+  "extrasCents": zod.int(),
+  "quantity": zod.int(),
+  "lineTotalCents": zod.int(),
+  "instructions": zod.string().nullable(),
+  "modifiers": zod.array(zod.object({
+  "id": zod.int(),
+  "orderItemId": zod.int(),
+  "groupName": zod.string(),
+  "optionName": zod.string(),
+  "priceDeltaCents": zod.int()
+}))
+})),
+  "history": zod.array(zod.object({
+  "id": zod.int(),
+  "orderId": zod.int(),
+  "status": zod.string(),
+  "note": zod.string().nullable(),
+  "actorUserId": zod.uuid().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "allowedNextStatuses": zod.array(zod.string()),
+  "bankTransfer": zod.union([zod.object({
+  "reference": zod.string(),
+  "amountCents": zod.int().min(confirmVendorDirectTransferResponseBankTransferOneAmountCentsMin),
+  "status": zod.enum(['pending', 'confirmed', 'cancelled']),
+  "confirmedAt": zod.coerce.date().nullable(),
+  "cancellationReason": zod.string().nullable(),
+  "instructions": zod.union([zod.object({
+  "bankName": zod.string(),
+  "accountHolderName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountType": zod.enum(['personal', 'business']),
+  "branchCode": zod.string().nullable()
+}),zod.null()])
+}),zod.null()])
+})
+
+
 export const listFinancialPoliciesResponseCommissionRateBpsMin = 0;
 export const listFinancialPoliciesResponseCommissionRateBpsMax = 10000;
 

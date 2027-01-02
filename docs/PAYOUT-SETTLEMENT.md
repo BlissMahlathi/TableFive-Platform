@@ -35,6 +35,20 @@ The current environment settings are not sufficient to enable settlement. Provid
 
 Do not set these values to enable real payouts. The new admin commission policy replaces the old environment commission as the intended source of truth. Per-order delivery responsibility is snapshotted, but partner settlement is rejected until its supported recipient is recorded. Refund case decisions do not initiate provider refunds. Do not infer settings from a local `.env` file.
 
+## Temporary manual bank-transfer path
+
+The application now has a separate, vendor-confirmed bank-transfer path. It creates one transfer reference and exact amount per vendor order, keeps multi-vendor checkout pending until every vendor confirms, and records the confirming vendor user and timestamp. This is a vendor attestation, not bank or payment-provider verification. It must not be described as verified payment, and false confirmations remain a financial and fulfillment risk.
+
+This path deducts no commission. An agreed commission is not available, so no code default or vendor-entered commission is used. Collection has no delivery fee. Vendor-responsible delivery can be included only when its delivery policy is configured and `TABLEFIVE_DIRECT_TRANSFER_VENDOR_DELIVERY_ENABLED=true`; platform- or partner-responsible delivery remains unsupported for manual transfers.
+
+The added `0005_vendor_direct_transfers.sql` migration has not been applied. It adds account/transfer records and permits nullable commission-policy links for manual delivery allocations. Before the direct-transfer feature can operate, review and apply the required migrations in order (including `0004_financial_policy_and_refunds.sql` when delivery policies are needed), then set `TABLEFIVE_DIRECT_TRANSFER_ENABLED=true` in the deployment environment. Every vendor must submit their own bank details and receive admin approval; no account is inferred or prefilled for the six existing stores. Keep the flag off until the migration and admin review are complete. Manual delivery additionally requires the configured vendor-delivery gate.
+
+Bank account details are stored in the application database and returned only to the owning vendor, authorized administrators, and the customer on that customer's pending order instructions. The app does not encrypt these fields at the application layer. Review database access, backups, retention, and vendor/customer disclosure terms before collecting real banking information.
+
+Paystack remains separately gated and is not called by manual-transfer checkout. The existing refund-case intake and refund reconciliation still require a successful Paystack payment; they do not yet cover manual vendor transfers. Establish and implement a central manual-transfer refund workflow before accepting real customer payments on this path.
+
+Do not apply the migration, change production data, or enable the feature as part of code review alone.
+
 ## Current behavior and remaining approval
 
 The vendor UI calls the generated bank-list, validate-account, and setup endpoints. It only displays the bank form when the server reports payout setup enabled. The admin review queue uses the same payout table and cannot approve an account unless a validated Paystack subaccount exists and the settlement gates are ready.

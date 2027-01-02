@@ -1,6 +1,16 @@
-import { createHash, randomInt } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import {
+  ConfirmVendorDirectTransferResponse,
+  CreateCheckoutBody,
+  CreateCheckoutResponse,
+  GetCustomerOrderResponse,
+  ListCustomerOrdersResponse,
+  ListVendorOrdersResponse,
+  UpdateVendorOrderStatusBody,
+  UpdateVendorOrderStatusResponse,
+} from "@workspace/api-zod";
 import {
   auditLogsTable,
   cartItemModifiersTable,
@@ -28,6 +38,8 @@ import {
   storeDeliveryPoliciesTable,
   vendorCommissionOverridesTable,
   vendorPayoutAccountsTable,
+  vendorDirectTransferAccountsTable,
+  vendorOrderTransfersTable,
   notificationsTable,
 } from "@workspace/db";
 import { allowedVendorTransitions, buildOrderTotals, canVendorTransition, type OrderStatus } from "../lib/orderPolicy";
@@ -38,7 +50,14 @@ import {
   shouldRestoreStock,
 } from "../lib/inventoryPolicy";
 import { CallbackUrlValidationError, resolvePaymentCallbackUrl } from "../lib/callbackUrl";
-import { vendorCanSell } from "../lib/vendorPayoutPolicy";
+import { storeCanAcceptMarketplaceOrders, vendorCanSell } from "../lib/vendorPayoutPolicy";
+import {
+  canAcceptManualTransfer,
+  directTransferFeatureEnabled,
+  directTransferVendorDeliveryEnabled,
+  manualTransferAmount,
+  manualTransferCheckoutState,
+} from "../lib/manualTransferPolicy";
 import { refundAdjustmentType, selectUniqueRefundCandidate } from "../lib/refundPolicy";
 import {
   getPaymentAdapter, initializePaystackTransaction, PaymentInitializationError,
@@ -82,24 +101,35 @@ function parseId(value: unknown): number {
   return id;
 }
 
-type PaymentMethod = "online" | "pay_on_delivery";
+type PaymentMethod = "online" | "pay_on_delivery" | "bank_transfer";
 
 function parsePaymentMethod(value: unknown): PaymentMethod {
   if (value === undefined) return "online";
-  if (value === "online" || value === "pay_on_delivery") return value;
-  throw new Refusal(400, "Choose Paystack online payment or pay on delivery");
+  if (value === "online" || value === "pay_on_delivery" || value === "bank_transfer") return value;
+  throw new Refusal(400, "Choose a supported payment method");
 }
 
-async function hydrateOrders(orders: Array<typeof ordersTable.$inferSelect>) {
+async function hydrateOrders(
+  orders: Array<typeof ordersTable.$inferSelect>,
+  options: { includeTransferInstructions?: boolean } = {},
+) {
   if (!orders.length) return [];
   const orderIds = orders.map((o) => o.id);
   const storeIds = [...new Set(orders.map((o) => o.storeId))];
 
-  const [stores, items, history] = await Promise.all([
+  const [stores, items, history, transfers] = await Promise.all([
     db.select({ id: storesTable.id, name: storesTable.name, slug: storesTable.slug })
       .from(storesTable).where(inArray(storesTable.id, storeIds)),
     db.select().from(orderItemsTable).where(inArray(orderItemsTable.orderId, orderIds)).orderBy(asc(orderItemsTable.id)),
     db.select().from(orderStatusHistoryTable).where(inArray(orderStatusHistoryTable.orderId, orderIds)).orderBy(asc(orderStatusHistoryTable.createdAt), asc(orderStatusHistoryTable.id)),
+    orders.some((order) => order.paymentMethod === "bank_transfer")
+      ? db.select({
+          transfer: vendorOrderTransfersTable,
+          account: vendorDirectTransferAccountsTable,
+        }).from(vendorOrderTransfersTable)
+        .innerJoin(vendorDirectTransferAccountsTable, eq(vendorOrderTransfersTable.accountId, vendorDirectTransferAccountsTable.id))
+        .where(inArray(vendorOrderTransfersTable.orderId, orderIds))
+      : Promise.resolve([]),
   ]);
 
   const itemIds = items.map((i) => i.id);
@@ -108,6 +138,7 @@ async function hydrateOrders(orders: Array<typeof ordersTable.$inferSelect>) {
     : [];
 
   const storeMap = new Map(stores.map((s) => [s.id, s]));
+  const transferByOrder = new Map(transfers.map(({ transfer, account }) => [transfer.orderId, { transfer, account }]));
   return orders.map((order) => {
     const store = storeMap.get(order.storeId);
     const orderItems = items
@@ -122,7 +153,30 @@ async function hydrateOrders(orders: Array<typeof ordersTable.$inferSelect>) {
       storeSlug: store?.slug ?? "",
       items: orderItems,
       history: history.filter((h) => h.orderId === order.id),
-      allowedNextStatuses: allowedVendorTransitions(order.status as OrderStatus),
+      allowedNextStatuses: allowedVendorTransitions(order.status as OrderStatus, order.paymentMethod),
+      bankTransfer: transferByOrder.has(order.id)
+        ? (() => {
+            const { transfer, account } = transferByOrder.get(order.id)!;
+            return {
+              reference: transfer.reference,
+              amountCents: transfer.amountCents,
+              status: transfer.status,
+              confirmedAt: transfer.confirmedAt,
+              cancellationReason: transfer.cancellationReason,
+              instructions: options.includeTransferInstructions
+                && transfer.status === "pending"
+                && account.status === "approved"
+                ? {
+                    bankName: account.bankName,
+                    accountHolderName: account.accountHolderName,
+                    accountNumber: account.accountNumber,
+                    accountType: account.accountType,
+                    branchCode: account.branchCode,
+                  }
+                : null,
+            };
+          })()
+        : null,
     };
   });
 }
@@ -131,20 +185,24 @@ async function hydrateOrders(orders: Array<typeof ordersTable.$inferSelect>) {
 
 router.post("/checkout", requireUser, withRefusal(async (req, res) => {
   const user = res.locals.user as AppUser;
-  const raw = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
-  const fulfilmentByStoreRaw = (raw.fulfilmentByStore && typeof raw.fulfilmentByStore === "object"
-    ? raw.fulfilmentByStore
+  const parsedInput = CreateCheckoutBody.safeParse(req.body);
+  if (!parsedInput.success) throw new Refusal(400, "Check the checkout details");
+  const input = parsedInput.data;
+  const fulfilmentByStoreRaw = (input.fulfilmentByStore && typeof input.fulfilmentByStore === "object"
+    ? input.fulfilmentByStore
     : {}) as Record<string, unknown>;
-  const deliveryAddress = typeof raw.deliveryAddress === "string" ? raw.deliveryAddress.trim().slice(0, 300) : "";
-  const deliveryInstructions = typeof raw.deliveryInstructions === "string" ? raw.deliveryInstructions.trim().slice(0, 300) : "";
-  const paymentMethod = parsePaymentMethod(raw.paymentMethod);
-  const batchWave = typeof raw.batchWave === "string" ? raw.batchWave.trim().slice(0, 80) : null;
-  const checkoutKey = typeof raw.checkoutKey === "string" && /^[a-f0-9-]{36}$/i.test(raw.checkoutKey)
-    ? raw.checkoutKey
-    : null;
-  const reference = checkoutKey
-    ? `TF-${checkoutKey}`
-    : `TF-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const deliveryAddress = typeof input.deliveryAddress === "string" ? input.deliveryAddress.trim().slice(0, 300) : "";
+  const deliveryInstructions = typeof input.deliveryInstructions === "string" ? input.deliveryInstructions.trim().slice(0, 300) : "";
+  const paymentMethod = parsePaymentMethod(input.paymentMethod);
+  const batchWave = typeof input.batchWave === "string" ? input.batchWave.trim().slice(0, 80) : null;
+  const checkoutKey = input.checkoutKey;
+  const reference = `TF-${checkoutKey}`;
+  if (paymentMethod === "online" && !vendorPayoutOperationsEnabled()) {
+    throw new Refusal(503, "Paystack checkout remains paused until settlement approval is complete");
+  }
+  if (paymentMethod === "bank_transfer" && !directTransferFeatureEnabled()) {
+    throw new Refusal(503, "Manual bank transfer checkout is not enabled yet");
+  }
 
   const result = await db.transaction(async (tx) => {
     const [cart] = await tx.select({ id: cartsTable.id }).from(cartsTable).where(eq(cartsTable.userId, user.id)).for("update");
@@ -198,16 +256,26 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       item: cartItemsTable,
       product: productsTable,
       store: storesTable,
-      payout: vendorPayoutAccountsTable,
     })
       .from(cartItemsTable)
       .innerJoin(productsTable, eq(cartItemsTable.productId, productsTable.id))
       .innerJoin(storesTable, eq(cartItemsTable.storeId, storesTable.id))
-      .leftJoin(vendorPayoutAccountsTable, eq(cartItemsTable.storeId, vendorPayoutAccountsTable.storeId))
       .where(eq(cartItemsTable.cartId, cart.id))
       .orderBy(asc(cartItemsTable.storeId), asc(cartItemsTable.id));
 
     if (!rows.length) throw new Refusal(400, "Your cart is empty");
+    const storeIdsInCart = [...new Set(rows.map((row) => row.store.id))];
+    const payoutRows = paymentMethod === "bank_transfer"
+      ? []
+      : await tx.select().from(vendorPayoutAccountsTable)
+        .where(inArray(vendorPayoutAccountsTable.storeId, storeIdsInCart));
+    const transferAccounts = paymentMethod === "bank_transfer"
+      ? await tx.select().from(vendorDirectTransferAccountsTable)
+        .where(inArray(vendorDirectTransferAccountsTable.storeId, storeIdsInCart))
+        .for("update")
+      : [];
+    const payoutByStore = new Map(payoutRows.map((payout) => [payout.storeId, payout]));
+    const transferAccountByStore = new Map(transferAccounts.map((account) => [account.storeId, account]));
 
     const itemIds = rows.map((r) => r.item.id);
     const modRows = await tx.select({
@@ -228,8 +296,9 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       fulfilmentMethod: "collection" | "delivery";
       subtotalCents: number;
       deliveryFeeCents: number;
-      commissionRateBps: number;
-      commissionCents: number;
+      commissionRateBps: number | null;
+      commissionCents: number | null;
+      directTransferAccountId: number | null;
       deliveryAllocation: {
         responsibleParty: "vendor" | "delivery_partner" | "platform";
         deliveryPartnerId: number | null;
@@ -248,8 +317,19 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       }>;
     }>();
 
-    for (const { item, product, store, payout } of rows) {
-      if (!vendorCanSell(store, payout) || !product.isPublished || !product.isAvailable) {
+    for (const { item, product, store } of rows) {
+      const transferAccount = transferAccountByStore.get(store.id);
+      const paymentReady = paymentMethod === "bank_transfer"
+        ? canAcceptManualTransfer({
+            featureEnabled: directTransferFeatureEnabled(),
+            store,
+            account: transferAccount,
+          })
+        : vendorCanSell(store, payoutByStore.get(store.id));
+      if (paymentMethod === "bank_transfer" && !paymentReady) {
+        throw new Refusal(409, `${store.name} needs an approved direct transfer account before checkout`);
+      }
+      if (!paymentReady || !product.isPublished || !product.isAvailable) {
         throw new Refusal(409, `"${product.name}" is no longer available`);
       }
       const itemMods = modRows.filter((m) => m.cartItemId === item.id);
@@ -286,8 +366,9 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
           fulfilmentMethod,
           subtotalCents: 0,
           deliveryFeeCents: fulfilmentMethod === "delivery" ? store.deliveryFeeCents : 0,
-          commissionRateBps: 0,
-          commissionCents: 0,
+          commissionRateBps: null,
+          commissionCents: null,
+          directTransferAccountId: transferAccount?.id ?? null,
           deliveryAllocation: null,
           items: [],
         };
@@ -313,19 +394,24 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
 
     const vendorGroups = [...byStore.values()];
     const now = new Date();
-    const [activePolicy] = await tx.select().from(financialPolicyVersionsTable).where(and(
-      eq(financialPolicyVersionsTable.status, "active"),
-      lte(financialPolicyVersionsTable.effectiveAt, now),
-    )).limit(1);
-    if (!activePolicy || activePolicy.commissionRateBps === null) {
+    const activePolicyRows = paymentMethod === "bank_transfer"
+      ? []
+      : await tx.select().from(financialPolicyVersionsTable).where(and(
+          eq(financialPolicyVersionsTable.status, "active"),
+          lte(financialPolicyVersionsTable.effectiveAt, now),
+        )).limit(1);
+    const activePolicy = activePolicyRows[0];
+    if (paymentMethod !== "bank_transfer" && (!activePolicy || activePolicy.commissionRateBps === null)) {
       throw new Refusal(503, "Checkout is paused until an approved commission policy is active");
     }
 
     const storeIds = vendorGroups.map((group) => group.store.id);
-    const overrides = await tx.select().from(vendorCommissionOverridesTable).where(and(
-      eq(vendorCommissionOverridesTable.policyVersionId, activePolicy.id),
-      inArray(vendorCommissionOverridesTable.storeId, storeIds),
-    ));
+    const overrides = activePolicy
+      ? await tx.select().from(vendorCommissionOverridesTable).where(and(
+          eq(vendorCommissionOverridesTable.policyVersionId, activePolicy.id),
+          inArray(vendorCommissionOverridesTable.storeId, storeIds),
+        ))
+      : [];
     const overrideByStore = new Map(overrides
       .filter((override) => override.approvedBy !== null && override.effectiveAt !== null
         && override.effectiveAt.getTime() <= now.getTime()
@@ -333,6 +419,10 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       .map((override) => [override.storeId, override.commissionRateBps]));
 
     const deliveryGroups = vendorGroups.filter((group) => group.fulfilmentMethod === "delivery");
+    if (paymentMethod === "bank_transfer" && deliveryGroups.length
+      && !directTransferVendorDeliveryEnabled()) {
+      throw new Refusal(503, "Direct transfer currently supports collection; vendor delivery settlement is not configured");
+    }
     const deliveryStoreIds = deliveryGroups.map((group) => group.store.id);
     const deliveryPolicies = deliveryStoreIds.length
       ? await tx.select().from(storeDeliveryPoliciesTable)
@@ -349,9 +439,11 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
     const partnerById = new Map(deliveryPartners.map((partner) => [partner.id, partner]));
 
     for (const group of vendorGroups) {
-      const commissionRateBps = overrideByStore.get(group.store.id) ?? activePolicy.commissionRateBps;
-      group.commissionRateBps = commissionRateBps;
-      group.commissionCents = Math.round(group.subtotalCents * commissionRateBps / 10000);
+      if (paymentMethod !== "bank_transfer") {
+        const commissionRateBps = overrideByStore.get(group.store.id) ?? activePolicy!.commissionRateBps!;
+        group.commissionRateBps = commissionRateBps;
+        group.commissionCents = Math.round(group.subtotalCents * commissionRateBps / 10000);
+      }
       if (group.fulfilmentMethod === "collection") {
         if (group.deliveryFeeCents !== 0) throw new Refusal(409, "Collection orders must have no delivery charge");
         group.deliveryAllocation = null;
@@ -360,6 +452,9 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       const deliveryPolicy = deliveryPolicyByStore.get(group.store.id);
       if (!deliveryPolicy) {
         throw new Refusal(409, `${group.store.name} needs an approved delivery responsibility before checkout`);
+      }
+      if (paymentMethod === "bank_transfer" && deliveryPolicy.responsibleParty !== "vendor") {
+        throw new Refusal(409, `${group.store.name} needs a vendor-managed delivery arrangement for direct transfer checkout`);
       }
       if (deliveryPolicy.responsibleParty === "delivery_partner") {
         if (deliveryPolicy.deliveryPartnerId === null || deliveryPolicy.coordinationFeeCents === null) {
@@ -407,8 +502,10 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       totalCents: totals.totalCents,
       currency: "ZAR",
       status: "pending",
-      paymentProvider: paymentMethod === "online" ? "paystack" : "pay_on_delivery",
-      financialPolicyVersionId: activePolicy.id,
+      paymentProvider: paymentMethod === "online"
+        ? "paystack"
+        : paymentMethod === "bank_transfer" ? "manual_bank_transfer" : "pay_on_delivery",
+      financialPolicyVersionId: activePolicy?.id ?? null,
     }).returning();
 
     if (paymentMethod === "online") {
@@ -418,8 +515,12 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
 
     await tx.insert(paymentsTable).values({
       checkoutId: checkout!.id,
-      provider: paymentMethod === "online" ? "paystack" : "pay_on_delivery",
-      providerReference: paymentMethod === "online" ? reference : `POD-${crypto.randomUUID()}`,
+      provider: paymentMethod === "online"
+        ? "paystack"
+        : paymentMethod === "bank_transfer" ? "manual_bank_transfer" : "pay_on_delivery",
+      providerReference: paymentMethod === "online" || paymentMethod === "bank_transfer"
+        ? reference
+        : `POD-${randomUUID()}`,
       amountCents: totals.totalCents,
       currency: "ZAR",
       status: "pending",
@@ -427,14 +528,15 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
 
     const createdOrders: Array<typeof ordersTable.$inferSelect> = [];
     for (const group of vendorGroups) {
-      const orderNumber = `ORD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const orderNumber = `ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const orderStatus = paymentMethod === "pay_on_delivery" ? "received" : "pending_payment";
       const [order] = await tx.insert(ordersTable).values({
         orderNumber,
         checkoutId: checkout!.id,
         storeId: group.store.id,
         customerUserId: user.id,
         paymentMethod,
-        status: paymentMethod === "online" ? "pending_payment" : "received",
+        status: orderStatus,
         fulfilmentMethod: group.fulfilmentMethod,
         deliveryAddress: group.fulfilmentMethod === "delivery" ? deliveryAddress : null,
         deliveryInstructions: group.fulfilmentMethod === "delivery" ? (deliveryInstructions || null) : null,
@@ -446,10 +548,33 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
         deliveryFeeCents: group.deliveryFeeCents,
         totalCents: group.subtotalCents + group.deliveryFeeCents,
       }).returning();
+      if (paymentMethod === "bank_transfer") {
+        if (!group.directTransferAccountId) {
+          throw new Refusal(409, `${group.store.name} has no approved bank transfer account`);
+        }
+        const amountCents = manualTransferAmount({
+          subtotalCents: group.subtotalCents,
+          deliveryFeeCents: group.deliveryFeeCents,
+          fulfilmentMethod: group.fulfilmentMethod,
+          deliveryResponsibleParty: group.deliveryAllocation?.responsibleParty ?? null,
+        });
+        if (amountCents === null || amountCents !== order!.totalCents) {
+          throw new Refusal(409, `${group.store.name}'s direct transfer amount does not reconcile`);
+        }
+        await tx.insert(vendorOrderTransfersTable).values({
+          checkoutId: checkout!.id,
+          orderId: order!.id,
+          storeId: group.store.id,
+          accountId: group.directTransferAccountId,
+          reference: `TF-${orderNumber}`,
+          amountCents,
+          status: "pending",
+        });
+      }
       if (group.deliveryAllocation) {
         await tx.insert(orderDeliveryAllocationsTable).values({
           orderId: order!.id,
-          policyVersionId: activePolicy.id,
+          policyVersionId: activePolicy?.id ?? null,
           responsibleParty: group.deliveryAllocation.responsibleParty,
           deliveryPartnerId: group.deliveryAllocation.deliveryPartnerId,
           deliveryFeeCents: group.deliveryFeeCents,
@@ -484,24 +609,26 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
 
       await tx.insert(orderStatusHistoryTable).values({
         orderId: order!.id,
-        status: paymentMethod === "online" ? "pending_payment" : "received",
+        status: orderStatus,
         note: paymentMethod === "online"
           ? "Order created; awaiting verified Paystack payment confirmation"
-          : "Order received; payment due on delivery",
+          : paymentMethod === "bank_transfer"
+            ? "Order created; awaiting the customer's separate vendor bank transfer and vendor confirmation"
+            : "Order received; payment due on delivery",
         actorUserId: user.id,
       });
       if (group.store.ownerUserId) {
         await tx.insert(notificationsTable).values({
           userId: group.store.ownerUserId,
           type: "order_received",
-          title: "New order received",
+          title: paymentMethod === "bank_transfer" ? "New transfer awaiting confirmation" : "New order received",
           body: `${order!.orderNumber} for ${group.store.name}`,
         });
       }
       createdOrders.push(order!);
     }
 
-    if (paymentMethod === "pay_on_delivery") {
+    if (paymentMethod === "pay_on_delivery" || paymentMethod === "bank_transfer") {
       await tx.delete(cartItemsTable).where(eq(cartItemsTable.cartId, cart.id));
     }
     await tx.update(cartsTable).set({ updatedAt: new Date() }).where(eq(cartsTable.id, cart.id));
@@ -509,11 +636,13 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
     return { checkout: checkout!, orders: createdOrders, paymentMethod };
   });
 
-  res.status(201).json({
+  res.status(201).json(CreateCheckoutResponse.parse({
     checkout: result.checkout,
-    orders: await hydrateOrders(result.orders),
+    orders: await hydrateOrders(result.orders, {
+      includeTransferInstructions: result.paymentMethod === "bank_transfer",
+    }),
     paymentMethod: result.paymentMethod,
-  });
+  }));
 }));
 
 // ---- Hosted Paystack payment initialization ----
@@ -526,11 +655,23 @@ function jsonObject(value: unknown): Record<string, unknown> {
 
 router.post("/payments/initialize", requireUser, withRefusal(async (req, res) => {
   const user = res.locals.user as AppUser;
+  const raw = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+  const checkoutId = parseId(raw.checkoutId);
+  const [checkout] = await db.select().from(checkoutsTable).where(and(
+    eq(checkoutsTable.id, checkoutId),
+    eq(checkoutsTable.customerUserId, user.id),
+  ));
+  if (!checkout) throw new Refusal(404, "Checkout not found");
+  if (checkout.paymentMethod !== "online") {
+    throw new Refusal(400, checkout.paymentMethod === "bank_transfer"
+      ? "This checkout uses manual vendor bank transfers; Paystack initialization is not used"
+      : "This checkout uses pay on delivery");
+  }
   if (!vendorPayoutOperationsEnabled()) {
     throw new Refusal(503, "Paystack split checkout is paused until settlement rules and provider confirmation are configured");
   }
-  const raw = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
-  const checkoutId = parseId(raw.checkoutId);
+  if (checkout.status === "paid") throw new Refusal(409, "This checkout is already paid");
+  if (!user.email) throw new Refusal(400, "An account email is required for Paystack");
   let callbackUrl: string;
   try {
     callbackUrl = resolvePaymentCallbackUrl(raw.callbackUrl, {
@@ -545,14 +686,6 @@ router.post("/payments/initialize", requireUser, withRefusal(async (req, res) =>
     }
     throw error;
   }
-  const [checkout] = await db.select().from(checkoutsTable).where(and(
-    eq(checkoutsTable.id, checkoutId),
-    eq(checkoutsTable.customerUserId, user.id),
-  ));
-  if (!checkout) throw new Refusal(404, "Checkout not found");
-  if (checkout.paymentMethod !== "online") throw new Refusal(400, "This checkout uses pay on delivery");
-  if (checkout.status === "paid") throw new Refusal(409, "This checkout is already paid");
-  if (!user.email) throw new Refusal(400, "An account email is required for Paystack");
 
   const [payment] = await db.select().from(paymentsTable).where(and(
     eq(paymentsTable.checkoutId, checkout.id),
@@ -754,7 +887,7 @@ router.get("/orders", requireUser, withRefusal(async (_req, res) => {
   const rows = await db.select().from(ordersTable)
     .where(eq(ordersTable.customerUserId, user.id))
     .orderBy(desc(ordersTable.createdAt), desc(ordersTable.id));
-  res.json(await hydrateOrders(rows));
+  res.json(ListCustomerOrdersResponse.parse(await hydrateOrders(rows)));
 }));
 
 router.get("/orders/:id", requireUser, withRefusal(async (req, res) => {
@@ -763,8 +896,8 @@ router.get("/orders/:id", requireUser, withRefusal(async (req, res) => {
   const [order] = await db.select().from(ordersTable)
     .where(and(eq(ordersTable.id, orderId), eq(ordersTable.customerUserId, user.id)));
   if (!order) throw new Refusal(404, "Order not found");
-  const [hydrated] = await hydrateOrders([order]);
-  res.json(hydrated);
+  const [hydrated] = await hydrateOrders([order], { includeTransferInstructions: true });
+  res.json(GetCustomerOrderResponse.parse(hydrated));
 }));
 
 router.post("/orders/:id/reorder", requireUser, withRefusal(async (req, res) => {
@@ -797,21 +930,20 @@ router.post("/orders/:id/reorder", requireUser, withRefusal(async (req, res) => 
         lines.push({ productId: 0, name: historicalItem.productName, quantity: historicalItem.quantity, status: "unavailable" });
         continue;
       }
-      const [found] = await tx.select({ product: productsTable, store: storesTable, payout: vendorPayoutAccountsTable })
+      const [found] = await tx.select({ product: productsTable, store: storesTable })
         .from(productsTable)
         .innerJoin(storesTable, eq(productsTable.storeId, storesTable.id))
-        .leftJoin(vendorPayoutAccountsTable, eq(productsTable.storeId, vendorPayoutAccountsTable.storeId))
         .where(eq(productsTable.id, historicalItem.productId)).for("update");
       const quantity = Math.min(historicalItem.quantity, 20);
       if (!found || !found.product.isPublished || !found.product.isAvailable
-        || !vendorCanSell(found.store, found.payout)) {
+        || !storeCanAcceptMarketplaceOrders(found.store)) {
         lines.push({ productId: historicalItem.productId, name: historicalItem.productName, quantity, status: "unavailable" });
         continue;
       }
       if (!reorderLineAvailable({
         isPublished: found.product.isPublished,
         isAvailable: found.product.isAvailable,
-        canSell: vendorCanSell(found.store, found.payout),
+        canSell: storeCanAcceptMarketplaceOrders(found.store),
         stockQuantity: found.product.stockQuantity,
         requestedQuantity: quantity,
       })) {
@@ -970,36 +1102,69 @@ router.get("/vendor/orders", requireUser, withRefusal(async (_req, res) => {
   const rows = await db.select().from(ordersTable)
     .where(eq(ordersTable.storeId, store.id))
     .orderBy(desc(ordersTable.createdAt), desc(ordersTable.id));
-  res.json(await hydrateOrders(rows));
+  res.json(ListVendorOrdersResponse.parse(await hydrateOrders(rows)));
 }));
 
 router.patch("/vendor/orders/:id/status", requireUser, withRefusal(async (req, res) => {
   const user = res.locals.user as AppUser;
   if (user.role === "customer") throw new Refusal(403, "Vendor access required");
   const orderId = parseId(req.params.id);
-  const raw = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
-  const nextStatus = raw.status as OrderStatus;
-  const note = typeof raw.note === "string" ? raw.note.trim().slice(0, 300) : "";
+  const parsedBody = UpdateVendorOrderStatusBody.safeParse(req.body);
+  if (!parsedBody.success) throw new Refusal(400, "Check the order update");
+  const input = parsedBody.data;
+  const nextStatus = input.status as OrderStatus;
+  const note = typeof input.note === "string" ? input.note.trim().slice(0, 300) : "";
 
   const stores = await db.select().from(storesTable).where(eq(storesTable.ownerUserId, user.id)).orderBy(asc(storesTable.id));
   const store = stores.find((s) => s.status === "approved");
   if (!store) throw new Refusal(403, "Approved vendor store required");
+  const [candidate] = await db.select({
+    checkoutId: ordersTable.checkoutId,
+    paymentMethod: ordersTable.paymentMethod,
+  }).from(ordersTable).where(and(eq(ordersTable.id, orderId), eq(ordersTable.storeId, store.id))).limit(1);
+  if (!candidate) throw new Refusal(404, "Order not found");
 
   const updated = await db.transaction(async (tx) => {
+    if (candidate.paymentMethod === "bank_transfer") {
+      await tx.select({ id: checkoutsTable.id }).from(checkoutsTable)
+        .where(eq(checkoutsTable.id, candidate.checkoutId)).for("update");
+    }
     const [order] = await tx.select().from(ordersTable)
       .where(and(eq(ordersTable.id, orderId), eq(ordersTable.storeId, store.id)))
       .for("update");
     if (!order) return null;
-    if (!canVendorTransition(order.status as OrderStatus, nextStatus)) {
+    if (!canVendorTransition(order.status as OrderStatus, nextStatus, order.paymentMethod)) {
       throw new Refusal(409, `Cannot move order from ${order.status} to ${nextStatus}`);
+    }
+    if (order.paymentMethod === "bank_transfer" && nextStatus === "cancelled") {
+      if (input.confirmNoTransferReceived !== true || note.length < 8) {
+        throw new Refusal(400, "Confirm no transfer was received and provide a cancellation reason");
+      }
+      const [transfer] = await tx.select().from(vendorOrderTransfersTable)
+        .where(eq(vendorOrderTransfersTable.orderId, order.id)).for("update");
+      if (!transfer || transfer.status !== "pending") {
+        throw new Refusal(409, "This transfer can no longer be cancelled as unpaid");
+      }
+      await tx.update(vendorOrderTransfersTable).set({
+        status: "cancelled",
+        cancelledAt: new Date(),
+        cancelledByUserId: user.id,
+        cancellationReason: note,
+        updatedAt: new Date(),
+      }).where(eq(vendorOrderTransfersTable.id, transfer.id));
+      await tx.insert(auditLogsTable).values({
+        actorUserId: user.id,
+        action: "vendor.manual_transfer_unpaid_cancellation",
+        detail: `Order ${order.id}, checkout ${order.checkoutId}; vendor attested no transfer was received`,
+      });
     }
     const updates: Partial<typeof ordersTable.$inferInsert> = { status: nextStatus, updatedAt: new Date() };
     if (nextStatus === "ready_for_collection" && !order.pickupPin) {
       updates.pickupPin = String(randomInt(1000, 10000));
     }
-    if (nextStatus === "out_for_delivery" && (raw.runnerName !== undefined || raw.runnerPhone !== undefined)) {
-      const runnerName = typeof raw.runnerName === "string" ? raw.runnerName.trim().slice(0, 80) : "";
-      const runnerPhone = typeof raw.runnerPhone === "string" ? raw.runnerPhone.trim() : "";
+    if (nextStatus === "out_for_delivery" && (input.runnerName !== undefined || input.runnerPhone !== undefined)) {
+      const runnerName = typeof input.runnerName === "string" ? input.runnerName.trim().slice(0, 80) : "";
+      const runnerPhone = typeof input.runnerPhone === "string" ? input.runnerPhone.trim() : "";
       if (runnerPhone && !/^\+[1-9]\d{7,14}$/.test(runnerPhone)) {
         throw new Refusal(400, "Runner phone must be an international-format number");
       }
@@ -1018,6 +1183,28 @@ router.patch("/vendor/orders/:id/status", requireUser, withRefusal(async (req, r
           .where(eq(paymentsTable.checkoutId, after.checkoutId));
         await tx.update(checkoutsTable).set({ status: "paid", updatedAt: new Date() })
           .where(eq(checkoutsTable.id, after.checkoutId));
+      }
+    }
+    if (order.paymentMethod === "bank_transfer" && nextStatus === "cancelled") {
+      const transferRows = await tx.select({ status: vendorOrderTransfersTable.status })
+        .from(vendorOrderTransfersTable)
+        .where(eq(vendorOrderTransfersTable.checkoutId, order.checkoutId));
+      const state = manualTransferCheckoutState(transferRows.map((transfer) => transfer.status));
+      await tx.update(checkoutsTable).set({ status: state.checkoutStatus, updatedAt: new Date() })
+        .where(eq(checkoutsTable.id, order.checkoutId));
+      const [payment] = await tx.select().from(paymentsTable).where(and(
+        eq(paymentsTable.checkoutId, order.checkoutId),
+        eq(paymentsTable.provider, "manual_bank_transfer"),
+      )).for("update");
+      if (payment) {
+        await tx.update(paymentsTable).set({
+          status: state.paymentStatus,
+          eventMetadata: {
+            ...jsonObject(payment.eventMetadata),
+            manualTransferUpdate: { action: "vendor_cancelled_unpaid_order", orderId: order.id },
+          },
+          updatedAt: new Date(),
+        }).where(eq(paymentsTable.id, payment.id));
       }
     }
     await tx.insert(orderStatusHistoryTable).values({
@@ -1050,7 +1237,102 @@ router.patch("/vendor/orders/:id/status", requireUser, withRefusal(async (req, r
   });
   if (!updated) throw new Refusal(404, "Order not found");
   const [hydrated] = await hydrateOrders([updated]);
-  res.json(hydrated);
+  res.json(UpdateVendorOrderStatusResponse.parse(hydrated));
+}));
+
+router.post("/vendor/orders/:id/direct-transfer/confirm", requireUser, withRefusal(async (req, res) => {
+  if (!directTransferFeatureEnabled()) throw new Refusal(503, "Manual bank transfer setup is not enabled");
+  const user = res.locals.user as AppUser;
+  if (user.role === "customer") throw new Refusal(403, "Vendor access required");
+  const orderId = parseId(req.params.id);
+  const stores = await db.select().from(storesTable)
+    .where(eq(storesTable.ownerUserId, user.id)).orderBy(asc(storesTable.id));
+  const store = stores.find((candidateStore) => candidateStore.status === "approved");
+  if (!store) throw new Refusal(403, "Approved vendor store required");
+  const [candidate] = await db.select({
+    checkoutId: ordersTable.checkoutId,
+  }).from(ordersTable).where(and(
+    eq(ordersTable.id, orderId),
+    eq(ordersTable.storeId, store.id),
+    eq(ordersTable.paymentMethod, "bank_transfer"),
+  )).limit(1);
+  if (!candidate) throw new Refusal(404, "Transfer order not found");
+
+  const updated = await db.transaction(async (tx) => {
+    await tx.select({ id: checkoutsTable.id }).from(checkoutsTable)
+      .where(eq(checkoutsTable.id, candidate.checkoutId)).for("update");
+    const [order] = await tx.select().from(ordersTable).where(and(
+      eq(ordersTable.id, orderId),
+      eq(ordersTable.storeId, store.id),
+      eq(ordersTable.paymentMethod, "bank_transfer"),
+    )).for("update");
+    if (!order) return null;
+    const [transfer] = await tx.select().from(vendorOrderTransfersTable)
+      .where(eq(vendorOrderTransfersTable.orderId, order.id)).for("update");
+    if (!transfer) throw new Refusal(409, "Transfer details are missing for this order");
+    if (transfer.status === "confirmed") return order;
+    if (transfer.status !== "pending" || order.status !== "pending_payment") {
+      throw new Refusal(409, "This transfer is not awaiting vendor confirmation");
+    }
+
+    const now = new Date();
+    await tx.update(vendorOrderTransfersTable).set({
+      status: "confirmed",
+      confirmedAt: now,
+      confirmedByUserId: user.id,
+      updatedAt: now,
+    }).where(eq(vendorOrderTransfersTable.id, transfer.id));
+    const [after] = await tx.update(ordersTable).set({
+      status: "payment_confirmed",
+      updatedAt: now,
+    }).where(eq(ordersTable.id, order.id)).returning();
+    await tx.insert(orderStatusHistoryTable).values({
+      orderId: order.id,
+      status: "payment_confirmed",
+      note: "Vendor attested receipt of the manual bank transfer; no payment-provider verification was performed",
+      actorUserId: user.id,
+    });
+    await tx.insert(auditLogsTable).values({
+      actorUserId: user.id,
+      action: "vendor.manual_transfer_receipt_attested",
+      detail: `Order ${order.id}, checkout ${order.checkoutId}`,
+    });
+
+    const transferRows = await tx.select({ status: vendorOrderTransfersTable.status })
+      .from(vendorOrderTransfersTable)
+      .where(eq(vendorOrderTransfersTable.checkoutId, order.checkoutId));
+    const state = manualTransferCheckoutState(transferRows.map((row) => row.status));
+    await tx.update(checkoutsTable).set({ status: state.checkoutStatus, updatedAt: now })
+      .where(eq(checkoutsTable.id, order.checkoutId));
+    const [payment] = await tx.select().from(paymentsTable).where(and(
+      eq(paymentsTable.checkoutId, order.checkoutId),
+      eq(paymentsTable.provider, "manual_bank_transfer"),
+    )).for("update");
+    if (payment) {
+      await tx.update(paymentsTable).set({
+        status: state.paymentStatus,
+        eventMetadata: {
+          ...jsonObject(payment.eventMetadata),
+          manualTransferUpdate: {
+            action: "recipient_vendor_attestation",
+            orderId: order.id,
+            confirmedAt: now.toISOString(),
+          },
+        },
+        updatedAt: now,
+      }).where(eq(paymentsTable.id, payment.id));
+    }
+    await tx.insert(notificationsTable).values({
+      userId: order.customerUserId,
+      type: "order_status",
+      title: "Vendor confirmed your transfer",
+      body: `${order.orderNumber} is now ready for the vendor to process`,
+    });
+    return after!;
+  });
+  if (!updated) throw new Refusal(404, "Transfer order not found");
+  const [hydrated] = await hydrateOrders([updated]);
+  res.json(ConfirmVendorDirectTransferResponse.parse(hydrated));
 }));
 
 // ---- Admin global order monitoring ----

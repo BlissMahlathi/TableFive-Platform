@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Redirect } from "wouter";
 import { useForm } from "react-hook-form";
@@ -16,6 +16,12 @@ import {
   useActivateVendorStore,
   useGetVendorOnboarding,
   useMarkVendorOnboardingReady,
+  getGetVendorDirectTransferAccountQueryKey,
+  useGetVendorDirectTransferAccount,
+  useSaveVendorDirectTransferAccount,
+  type DirectTransferAccountInput,
+  getListAdminVendorDirectTransferAccountsQueryKey,
+  getGetCartQueryKey,
 } from "@workspace/api-client-react";
 import { StoreProfilePanel } from "@/components/vendor/store-profile";
 import { RefundCaseList } from "@/components/refund-cases";
@@ -66,6 +72,31 @@ export default function VendorOnboardingPage() {
       retry: (count, error) => errorStatus(error) !== 403 && count < 2,
     },
   });
+  const directTransfer = useGetVendorDirectTransferAccount({
+    query: {
+      enabled: isLoaded && isSignedIn && Boolean(onboarding.data),
+      queryKey: getGetVendorDirectTransferAccountQueryKey(),
+      retry: 1,
+    },
+  });
+  const saveDirectTransfer = useSaveVendorDirectTransferAccount();
+  const [transferDetails, setTransferDetails] = useState<DirectTransferAccountInput>({
+    bankName: "",
+    accountHolderName: "",
+    accountNumber: "",
+    accountType: "personal",
+    branchCode: "",
+  });
+  useEffect(() => {
+    const account = directTransfer.data?.account;
+    if (account) setTransferDetails({
+      bankName: account.bankName,
+      accountHolderName: account.accountHolderName,
+      accountNumber: account.accountNumber,
+      accountType: account.accountType,
+      branchCode: account.branchCode ?? "",
+    });
+  }, [directTransfer.data?.account]);
   const banks = useGetVendorPayoutBanks({
     query: {
       enabled: payoutState.data?.setupEnabled === true && payoutState.data.canSubmit,
@@ -149,11 +180,63 @@ export default function VendorOnboardingPage() {
         <ul className="mt-4 grid gap-4 md:grid-cols-2">
           <ChecklistItem complete={state.checklist.profileComplete} title="Business and operations" description="Contact, location, opening days, hours, and fulfilment details." action={<Link href="#store-profile" className="font-semibold text-primary underline underline-offset-4">Edit store profile</Link>} />
           <ChecklistItem complete={state.checklist.menuComplete} title="Published menu" description="At least one available, published dish with pricing and details." action={<Link href="/vendor/menu" className="font-semibold text-primary underline underline-offset-4">Manage menu</Link>} />
-          <ChecklistItem complete={state.checklist.payoutVerified} title="Payout verification" description="A verified payout arrangement is required before activation." action={<a href="#payout" className="font-semibold text-primary underline underline-offset-4">Payout setup</a>} />
+          <ChecklistItem complete={state.checklist.payoutVerified} title="Payment setup" description="An approved manual-transfer account or a fully verified Paystack arrangement is required before activation." action={<a href="#direct-transfer-title" className="font-semibold text-primary underline underline-offset-4">Payment setup</a>} />
           <ChecklistItem complete={state.checklist.termsAccepted} title="Vendor terms" description="Your approved application includes acceptance of the vendor terms." />
         </ul>
         {ready.isError ? <p className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive" role="alert">{errorMessage(ready.error, "The readiness check did not complete.")}</p> : null}
         {state.setupStatus === "ready_for_activation" ? <div className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-5"><p className="font-bold">Ready for activation</p><p className="mt-1 text-sm text-muted-foreground">Activate the store when you are ready to accept orders.</p><button type="button" disabled={activate.isPending} onClick={() => activate.mutate(undefined, { onSuccess: refresh })} className={`${btn.primary} mt-4`} data-testid="button-activate-vendor-store">{activate.isPending ? "Activating..." : "Activate store"}</button>{activate.isError ? <p className="mt-3 text-sm text-destructive" role="alert">{errorMessage(activate.error, "The store did not activate.")}</p> : null}</div> : null}
+      </section>
+
+      <section className="mt-10 rounded-3xl border border-border bg-card p-5 md:p-6" aria-labelledby="direct-transfer-title">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Customer payment setup</p>
+        <h2 id="direct-transfer-title" className="mt-2 text-2xl font-bold">Direct bank transfers</h2>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Customers pay your store directly. These account details are shared only with a customer placing a pending bank-transfer order. TableFive does not verify incoming transfers.</p>
+        {directTransfer.data?.enabled === false ? <p className="mt-4 rounded-xl bg-secondary/60 p-3 text-sm text-muted-foreground" role="status">Direct-transfer setup is currently disabled by marketplace configuration. You can review and prepare your details, but cannot submit them until the platform enables the feature.</p> : null}
+        {directTransfer.isLoading ? <div className="mt-5 space-y-3" role="status" aria-label="Loading transfer account"><div className="h-10 animate-pulse rounded-xl bg-secondary" /><div className="h-24 animate-pulse rounded-xl bg-secondary" /></div>
+          : directTransfer.isError ? <div className="mt-4"><p className="text-sm text-destructive" role="alert">{errorMessage(directTransfer.error, "Your transfer account could not load.")}</p><button type="button" onClick={() => void directTransfer.refetch()} className={`${btn.outline} mt-3`}>Try again</button></div>
+            : <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_0.85fr]">
+              <form className="space-y-4" onSubmit={(event) => {
+                event.preventDefault();
+                saveDirectTransfer.mutate({ data: { ...transferDetails, branchCode: transferDetails.branchCode?.trim() || undefined } }, {
+                  onSuccess: () => {
+                    void queryClient.invalidateQueries({ queryKey: getGetVendorDirectTransferAccountQueryKey() });
+                    void queryClient.invalidateQueries({ queryKey: getGetVendorOnboardingQueryKey() });
+                    void queryClient.invalidateQueries({ queryKey: getListAdminVendorDirectTransferAccountsQueryKey() });
+                    void queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
+                  },
+                });
+              }}>
+                <label className="block text-sm font-semibold">Bank name
+                    <input required disabled={directTransfer.data?.enabled !== true} minLength={2} maxLength={100} value={transferDetails.bankName} onChange={(event) => setTransferDetails((current) => ({ ...current, bankName: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-input bg-background px-3 disabled:opacity-60" data-testid="input-direct-transfer-bank" />
+                </label>
+                <label className="block text-sm font-semibold">Account holder name
+                    <input required disabled={directTransfer.data?.enabled !== true} minLength={2} maxLength={120} value={transferDetails.accountHolderName} onChange={(event) => setTransferDetails((current) => ({ ...current, accountHolderName: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-input bg-background px-3 disabled:opacity-60" data-testid="input-direct-transfer-holder" />
+                </label>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block text-sm font-semibold">Account number
+                    <input required disabled={directTransfer.data?.enabled !== true} inputMode="numeric" pattern="[0-9 ]{6,24}" value={transferDetails.accountNumber} onChange={(event) => setTransferDetails((current) => ({ ...current, accountNumber: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-input bg-background px-3 disabled:opacity-60" data-testid="input-direct-transfer-number" />
+                  </label>
+                  <label className="block text-sm font-semibold">Account type
+                    <select disabled={directTransfer.data?.enabled !== true} value={transferDetails.accountType} onChange={(event) => setTransferDetails((current) => ({ ...current, accountType: event.target.value as DirectTransferAccountInput["accountType"] }))} className="mt-1.5 w-full rounded-xl border border-input bg-background px-3 disabled:opacity-60" data-testid="select-direct-transfer-type"><option value="personal">Personal</option><option value="business">Business</option></select>
+                  </label>
+                </div>
+                <label className="block text-sm font-semibold">Branch code <span className="font-normal text-muted-foreground">optional</span>
+                    <input disabled={directTransfer.data?.enabled !== true} inputMode="numeric" maxLength={8} pattern="[0-9]{0,8}" value={transferDetails.branchCode ?? ""} onChange={(event) => setTransferDetails((current) => ({ ...current, branchCode: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-input bg-background px-3 disabled:opacity-60" data-testid="input-direct-transfer-branch" />
+                </label>
+                {saveDirectTransfer.isError ? <p className="text-sm text-destructive" role="alert">{errorMessage(saveDirectTransfer.error, "Bank details could not be submitted.")}</p> : null}
+                {saveDirectTransfer.isSuccess ? <p className="text-sm font-semibold text-primary" role="status">Bank details submitted. Admin approval is required before customers can use direct transfer.</p> : null}
+                <button type="submit" disabled={directTransfer.data?.enabled !== true || saveDirectTransfer.isPending || !transferDetails.bankName.trim() || !transferDetails.accountHolderName.trim() || !/^[0-9 ]{6,24}$/.test(transferDetails.accountNumber)} className={btn.primary} data-testid="button-save-direct-transfer">{saveDirectTransfer.isPending ? "Submitting…" : directTransfer.data?.account ? "Save bank details for review" : "Submit bank details"}</button>
+              </form>
+              {directTransfer.data?.account ? <aside className="rounded-2xl bg-secondary/50 p-4" data-testid="status-direct-transfer-account">
+                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Your submitted account</h3><span className="rounded-full bg-card px-3 py-1 text-xs font-semibold capitalize">{directTransfer.data.account.status.replaceAll("_", " ")}</span></div>
+                <p className="mt-3 text-sm font-semibold">{directTransfer.data.account.bankName} · {directTransfer.data.account.accountType}</p>
+                <p className="text-sm text-muted-foreground">{directTransfer.data.account.accountHolderName} · account ending {directTransfer.data.account.accountNumber.slice(-4)}</p>
+                {directTransfer.data.account.reviewMessage ? <p className="mt-3 rounded-xl border border-border bg-card p-3 text-sm">{directTransfer.data.account.reviewMessage}</p> : null}
+                {directTransfer.data.account.status === "pending_review" ? <p className="mt-3 text-sm text-muted-foreground">Waiting for admin review. Saving changed details returns this account to review.</p> : null}
+                {directTransfer.data.account.status === "action_required" ? <p className="mt-3 text-sm text-muted-foreground">Update the details above and resubmit. An admin must approve them before transfers are available.</p> : null}
+                {directTransfer.data.account.status === "approved" ? <p className="mt-3 text-sm text-primary">Approved for direct customer transfers.</p> : null}
+              </aside> : <aside className="rounded-2xl bg-secondary/50 p-4 text-sm text-muted-foreground">Your details will remain unavailable to customers until an admin approves them.</aside>}
+            </div>}
       </section>
 
       <section id="payout" className="mt-10 scroll-mt-24 rounded-3xl border border-border bg-card p-5 md:p-6" aria-labelledby="payout-title">

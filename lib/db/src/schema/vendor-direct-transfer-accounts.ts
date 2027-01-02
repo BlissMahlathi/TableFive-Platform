@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
 import { check, index, integer, pgEnum, pgTable, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { z } from "zod/v4";
 import { storesTable } from "./catalog";
 import { usersTable } from "./users";
 
@@ -40,3 +42,8 @@ export const vendorDirectTransferAccountsTable = pgTable("vendor_direct_transfer
       OR (${table.status} IN ('approved', 'action_required') AND ${table.reviewedByUserId} IS NOT NULL AND ${table.reviewedAt} IS NOT NULL)`,
   ),
 ]);
+
+export const insertVendorDirectTransferAccountSchema = createInsertSchema(vendorDirectTransferAccountsTable)
+  .omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertVendorDirectTransferAccount = z.infer<typeof insertVendorDirectTransferAccountSchema>;
+export type VendorDirectTransferAccount = typeof vendorDirectTransferAccountsTable.$inferSelect;

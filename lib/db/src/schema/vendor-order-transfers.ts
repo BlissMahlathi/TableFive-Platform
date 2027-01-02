@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
 import { check, index, integer, pgEnum, pgTable, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { z } from "zod/v4";
 import { checkoutsTable, ordersTable } from "./orders";
 import { storesTable } from "./catalog";
 import { usersTable } from "./users";
@@ -42,3 +44,8 @@ export const vendorOrderTransfersTable = pgTable("vendor_order_transfers", {
         AND length(trim(${table.cancellationReason})) BETWEEN 8 AND 500)`,
   ),
 ]);
+
+export type VendorOrderTransfer = typeof vendorOrderTransfersTable.$inferSelect;
+export const insertVendorOrderTransferSchema = createInsertSchema(vendorOrderTransfersTable)
+  .omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertVendorOrderTransfer = z.infer<typeof insertVendorOrderTransferSchema>;
