@@ -35,6 +35,8 @@ import {
   productsTable,
   productModifierGroupsTable,
   storesTable,
+  storeDeliveryRuleVersionsTable,
+  storeDeliveryWindowsTable,
   storeDeliveryPoliciesTable,
   vendorCommissionOverridesTable,
   vendorPayoutAccountsTable,
@@ -75,6 +77,7 @@ import {
   resolveHistoricalModifier,
 } from "../lib/reorderPolicy";
 import { requireAdmin, requireUser, type AppUser } from "../middlewares/auth";
+import { deliveryRulesFeatureEnabled, quoteDelivery } from "../lib/deliveryRulePolicy";
 
 const router: IRouter = Router();
 
@@ -192,6 +195,11 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
     ? input.fulfilmentByStore
     : {}) as Record<string, unknown>;
   const deliveryAddress = typeof input.deliveryAddress === "string" ? input.deliveryAddress.trim().slice(0, 300) : "";
+  const deliveryLatitude = input.deliveryLatitude ?? null;
+  const deliveryLongitude = input.deliveryLongitude ?? null;
+  if ((deliveryLatitude === null) !== (deliveryLongitude === null)) {
+    throw new Refusal(400, "Share both delivery coordinates or neither");
+  }
   const deliveryInstructions = typeof input.deliveryInstructions === "string" ? input.deliveryInstructions.trim().slice(0, 300) : "";
   const paymentMethod = parsePaymentMethod(input.paymentMethod);
   const batchWave = typeof input.batchWave === "string" ? input.batchWave.trim().slice(0, 80) : null;
@@ -276,6 +284,20 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       : [];
     const payoutByStore = new Map(payoutRows.map((payout) => [payout.storeId, payout]));
     const transferAccountByStore = new Map(transferAccounts.map((account) => [account.storeId, account]));
+    const deliveryRuleRows = deliveryRulesFeatureEnabled()
+      ? await tx.select().from(storeDeliveryRuleVersionsTable)
+        .where(and(
+          inArray(storeDeliveryRuleVersionsTable.storeId, storeIdsInCart),
+          eq(storeDeliveryRuleVersionsTable.status, "active"),
+        ))
+        .orderBy(asc(storeDeliveryRuleVersionsTable.storeId))
+        .for("share")
+      : [];
+    const deliveryRuleByStore = new Map(deliveryRuleRows.map((rule) => [rule.storeId, rule]));
+    const deliveryRuleWindows = deliveryRuleRows.length
+      ? await tx.select().from(storeDeliveryWindowsTable)
+        .where(inArray(storeDeliveryWindowsTable.ruleVersionId, deliveryRuleRows.map((rule) => rule.id)))
+      : [];
 
     const itemIds = rows.map((r) => r.item.id);
     const modRows = await tx.select({
@@ -299,6 +321,8 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
       commissionRateBps: number | null;
       commissionCents: number | null;
       directTransferAccountId: number | null;
+      deliveryRuleVersionId: number | null;
+      deliveryWindowId: number | null;
       deliveryAllocation: {
         responsibleParty: "vendor" | "delivery_partner" | "platform";
         deliveryPartnerId: number | null;
@@ -342,19 +366,22 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
 
       let group = byStore.get(store.id);
       if (!group) {
+        const deliveryRule = deliveryRuleByStore.get(store.id);
+        const offersCollection = deliveryRule?.collectionEnabled ?? store.offersCollection;
+        const offersDelivery = deliveryRule?.deliveryEnabled ?? store.offersDelivery;
         const requested = fulfilmentByStoreRaw[String(store.id)];
         const fulfilmentMethod: "collection" | "delivery" = requested === "delivery"
           ? "delivery"
           : requested === "collection"
             ? "collection"
-            : store.offersCollection
+            : offersCollection
               ? "collection"
               : "delivery";
 
-        if (fulfilmentMethod === "delivery" && !store.offersDelivery) {
+        if (fulfilmentMethod === "delivery" && !offersDelivery) {
           throw new Refusal(400, `${store.name} does not offer delivery`);
         }
-        if (fulfilmentMethod === "collection" && !store.offersCollection) {
+        if (fulfilmentMethod === "collection" && !offersCollection) {
           throw new Refusal(400, `${store.name} does not offer collection`);
         }
         if (fulfilmentMethod === "delivery" && deliveryAddress.length < 5) {
@@ -365,10 +392,14 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
           store,
           fulfilmentMethod,
           subtotalCents: 0,
-          deliveryFeeCents: fulfilmentMethod === "delivery" ? store.deliveryFeeCents : 0,
+          deliveryFeeCents: fulfilmentMethod === "delivery"
+            ? deliveryRule?.baseDeliveryFeeCents ?? store.deliveryFeeCents
+            : 0,
           commissionRateBps: null,
           commissionCents: null,
           directTransferAccountId: transferAccount?.id ?? null,
+          deliveryRuleVersionId: null,
+          deliveryWindowId: null,
           deliveryAllocation: null,
           items: [],
         };
@@ -448,6 +479,37 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
         if (group.deliveryFeeCents !== 0) throw new Refusal(409, "Collection orders must have no delivery charge");
         group.deliveryAllocation = null;
         continue;
+      }
+      const deliveryRule = deliveryRuleByStore.get(group.store.id);
+      if (deliveryRule) {
+        const quote = quoteDelivery({
+          settings: {
+            version: deliveryRule.version,
+            timezone: deliveryRule.timezone,
+            collectionEnabled: deliveryRule.collectionEnabled,
+            deliveryEnabled: deliveryRule.deliveryEnabled,
+            latitude: deliveryRule.latitude,
+            longitude: deliveryRule.longitude,
+            minimumOrderCents: deliveryRule.minimumOrderCents,
+            baseDeliveryFeeCents: deliveryRule.baseDeliveryFeeCents,
+            freeDeliveryThresholdCents: deliveryRule.freeDeliveryThresholdCents,
+            defaultRadiusMeters: deliveryRule.defaultRadiusMeters,
+          },
+          windows: deliveryRuleWindows
+            .filter((window) => window.ruleVersionId === deliveryRule.id),
+          customerLocation: {
+            latitude: deliveryLatitude ?? Number.NaN,
+            longitude: deliveryLongitude ?? Number.NaN,
+          },
+          subtotalCents: group.subtotalCents,
+          now,
+        });
+        if (!quote.available) {
+          throw new Refusal(409, `${group.store.name}: ${quote.message}`);
+        }
+        group.deliveryFeeCents = quote.deliveryFeeCents;
+        group.deliveryRuleVersionId = deliveryRule.id;
+        group.deliveryWindowId = quote.windowId;
       }
       const deliveryPolicy = deliveryPolicyByStore.get(group.store.id);
       if (!deliveryPolicy) {
@@ -539,6 +601,8 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
         status: orderStatus,
         fulfilmentMethod: group.fulfilmentMethod,
         deliveryAddress: group.fulfilmentMethod === "delivery" ? deliveryAddress : null,
+        deliveryLatitude: group.fulfilmentMethod === "delivery" ? deliveryLatitude : null,
+        deliveryLongitude: group.fulfilmentMethod === "delivery" ? deliveryLongitude : null,
         deliveryInstructions: group.fulfilmentMethod === "delivery" ? (deliveryInstructions || null) : null,
         batchWave: group.fulfilmentMethod === "delivery" ? batchWave : null,
         pickupPin: String(randomInt(1000, 10000)),
@@ -575,6 +639,8 @@ router.post("/checkout", requireUser, withRefusal(async (req, res) => {
         await tx.insert(orderDeliveryAllocationsTable).values({
           orderId: order!.id,
           policyVersionId: activePolicy?.id ?? null,
+          deliveryRuleVersionId: group.deliveryRuleVersionId,
+          deliveryWindowId: group.deliveryWindowId,
           responsibleParty: group.deliveryAllocation.responsibleParty,
           deliveryPartnerId: group.deliveryAllocation.deliveryPartnerId,
           deliveryFeeCents: group.deliveryFeeCents,

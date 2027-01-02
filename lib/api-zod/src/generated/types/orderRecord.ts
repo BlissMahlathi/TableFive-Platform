@@ -31,6 +31,18 @@ export interface OrderRecord {
   fulfilmentMethod: OrderRecordFulfilmentMethod;
   /** @nullable */
   deliveryAddress: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  deliveryLatitude: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  deliveryLongitude: number | null;
   /** @nullable */
   deliveryInstructions: string | null;
   subtotalCents: number;

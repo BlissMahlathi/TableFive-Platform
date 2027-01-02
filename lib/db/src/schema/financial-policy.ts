@@ -1,11 +1,12 @@
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import {
-  check, index, integer, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, uuid,
+  check, foreignKey, index, integer, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 import { ordersTable } from "./orders";
 import { storesTable } from "./catalog";
+import { storeDeliveryRuleVersionsTable, storeDeliveryWindowsTable } from "./delivery-rules";
 import { usersTable } from "./users";
 
 export const financialPolicyStatusEnum = pgEnum("financial_policy_status", [
@@ -83,6 +84,9 @@ export const orderDeliveryAllocationsTable = pgTable("order_delivery_allocations
   orderId: integer("order_id").notNull().unique().references(() => ordersTable.id),
   // Manual vendor transfers have no approved commission-policy snapshot.
   policyVersionId: integer("policy_version_id").references(() => financialPolicyVersionsTable.id),
+  deliveryRuleVersionId: integer("delivery_rule_version_id")
+    .references(() => storeDeliveryRuleVersionsTable.id),
+  deliveryWindowId: integer("delivery_window_id"),
   responsibleParty: deliveryResponsiblePartyEnum("responsible_party").notNull(),
   deliveryPartnerId: integer("delivery_partner_id").references(() => deliveryPartnersTable.id),
   deliveryFeeCents: integer("delivery_fee_cents").notNull(),
@@ -91,7 +95,13 @@ export const orderDeliveryAllocationsTable = pgTable("order_delivery_allocations
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   check("order_delivery_allocation_partner_check", sql`(${table.responsibleParty} = 'delivery_partner') = (${table.deliveryPartnerId} IS NOT NULL)`),
+  check("order_delivery_rule_snapshot_pair_check", sql`(${table.deliveryRuleVersionId} IS NULL) = (${table.deliveryWindowId} IS NULL)`),
   check("order_delivery_allocation_amounts_check", sql`${table.deliveryFeeCents} >= 0 AND ${table.coordinationFeeCents} >= 0 AND ${table.coordinationFeeCents} <= ${table.deliveryFeeCents} AND ${table.recipientAmountCents} = ${table.deliveryFeeCents} - ${table.coordinationFeeCents}`),
+  foreignKey({
+    name: "order_delivery_rule_window_fk",
+    columns: [table.deliveryWindowId, table.deliveryRuleVersionId],
+    foreignColumns: [storeDeliveryWindowsTable.id, storeDeliveryWindowsTable.ruleVersionId],
+  }),
 ]);
 
 export const insertFinancialPolicyVersionSchema = createInsertSchema(financialPolicyVersionsTable)

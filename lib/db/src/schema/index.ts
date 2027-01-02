@@ -7,6 +7,7 @@ export * from "./vendor-onboarding";
 export * from "./vendor-direct-transfer-accounts";
 export * from "./vendor-order-transfers";
 export * from "./financial-policy";
+export * from "./delivery-rules";
 export * from "./refunds";
 export * from "./cart";
 export * from "./orders";

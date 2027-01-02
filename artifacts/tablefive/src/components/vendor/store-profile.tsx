@@ -4,6 +4,7 @@ import { getGetVendorMenuQueryKey } from "@workspace/api-client-react";
 import { Photo } from "@/components/food";
 import { Bone, ErrorState, btn } from "@/components/states";
 import { ImageUploadControl } from "@/components/vendor/photos";
+import { DeliveryRulesPanel } from "@/components/vendor/delivery-rules-panel";
 import { errorMessage } from "@/lib/format";
 
 type VendorStoreProfile = {
@@ -211,6 +212,7 @@ export function StoreProfilePanel() {
           {save.isPending ? "Saving..." : "Save store profile"}
         </button>
       </form>
+      <DeliveryRulesPanel />
     </div>
   );
 }

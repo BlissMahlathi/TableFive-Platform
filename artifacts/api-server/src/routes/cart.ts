@@ -10,6 +10,8 @@ import {
   productModifierGroupsTable,
   productsTable,
   storesTable,
+  storeDeliveryRuleVersionsTable,
+  storeDeliveryWindowsTable,
   vendorDirectTransferAccountsTable,
 } from "@workspace/db";
 import {
@@ -21,12 +23,17 @@ import {
   type CartItemDTO,
   type CartModifierGroupRule,
 } from "../lib/cartPolicy";
+import {
+  CreateCartDeliveryQuoteBody,
+  CreateCartDeliveryQuoteResponse,
+} from "@workspace/api-zod";
 import { requireUser, type AppUser } from "../middlewares/auth";
 import { storeCanAcceptMarketplaceOrders } from "../lib/vendorPayoutPolicy";
 import {
   directTransferFeatureEnabled,
   directTransferVendorDeliveryEnabled,
 } from "../lib/manualTransferPolicy";
+import { deliveryRulesFeatureEnabled, quoteDelivery } from "../lib/deliveryRulePolicy";
 
 const router: IRouter = Router();
 
@@ -217,14 +224,25 @@ async function loadCart(userId: AppUser["id"]) {
   });
 
   const grouped = groupCartByVendor(items);
-  const transferAccounts = directTransferEnabled
-    ? await db.select({
+  const storeIds = grouped.vendors.map((vendor) => vendor.storeId);
+  const [transferAccounts, deliveryRules] = await Promise.all([
+    directTransferEnabled
+      ? db.select({
         storeId: vendorDirectTransferAccountsTable.storeId,
         status: vendorDirectTransferAccountsTable.status,
       }).from(vendorDirectTransferAccountsTable)
-      .where(inArray(vendorDirectTransferAccountsTable.storeId, grouped.vendors.map((vendor) => vendor.storeId)))
-    : [];
+        .where(inArray(vendorDirectTransferAccountsTable.storeId, storeIds))
+      : Promise.resolve([]),
+    deliveryRulesFeatureEnabled() && storeIds.length
+      ? db.select().from(storeDeliveryRuleVersionsTable)
+        .where(and(
+          inArray(storeDeliveryRuleVersionsTable.storeId, storeIds),
+          eq(storeDeliveryRuleVersionsTable.status, "active"),
+        ))
+      : Promise.resolve([]),
+  ]);
   const transferStatusByStore = new Map(transferAccounts.map((account) => [account.storeId, account.status]));
+  const deliveryRulesByStore = new Map(deliveryRules.map((rule) => [rule.storeId, rule]));
   return {
     ...grouped,
     directTransferEnabled,
@@ -233,8 +251,12 @@ async function loadCart(userId: AppUser["id"]) {
       const directTransferStatus = directTransferEnabled
         ? transferStatusByStore.get(vendor.storeId) ?? "not_configured"
         : "disabled";
+      const deliveryRule = deliveryRulesByStore.get(vendor.storeId);
       return {
         ...vendor,
+        offersDelivery: deliveryRule?.deliveryEnabled ?? vendor.offersDelivery,
+        offersCollection: deliveryRule?.collectionEnabled ?? vendor.offersCollection,
+        deliveryFeeCents: deliveryRule?.baseDeliveryFeeCents ?? vendor.deliveryFeeCents,
         directTransferStatus,
         directTransferReady: directTransferStatus === "approved",
       };
@@ -245,6 +267,87 @@ async function loadCart(userId: AppUser["id"]) {
 router.get("/cart", requireUser, withRefusal(async (_req, res) => {
   const user = res.locals.user as AppUser;
   res.json(await loadCart(user.id));
+}));
+
+router.post("/cart/delivery-quote", requireUser, withRefusal(async (req, res) => {
+  const parsed = CreateCartDeliveryQuoteBody.safeParse(req.body);
+  if (!parsed.success) throw new Refusal(400, "Choose a valid delivery location");
+  const latitude = parsed.data.latitude ?? null;
+  const longitude = parsed.data.longitude ?? null;
+  if ((latitude === null) !== (longitude === null)) {
+    throw new Refusal(400, "Share both location coordinates or neither");
+  }
+
+  const user = res.locals.user as AppUser;
+  const cart = await loadCart(user.id);
+  const storeIds = cart.vendors.map((vendor) => vendor.storeId);
+  const rules = deliveryRulesFeatureEnabled() && storeIds.length
+    ? await db.select().from(storeDeliveryRuleVersionsTable)
+      .where(and(
+        inArray(storeDeliveryRuleVersionsTable.storeId, storeIds),
+        eq(storeDeliveryRuleVersionsTable.status, "active"),
+      ))
+    : [];
+  const ruleByStore = new Map(rules.map((rule) => [rule.storeId, rule]));
+  const windows = rules.length
+    ? await db.select().from(storeDeliveryWindowsTable)
+      .where(inArray(storeDeliveryWindowsTable.ruleVersionId, rules.map((rule) => rule.id)))
+    : [];
+  const response = {
+    vendors: cart.vendors.map((vendor) => {
+      const rule = ruleByStore.get(vendor.storeId);
+      if (!rule) {
+        const deliveryAvailable = vendor.offersDelivery;
+        return {
+          storeId: vendor.storeId,
+          storeName: vendor.storeName,
+          status: deliveryAvailable ? "legacy" as const : "not_offered" as const,
+          message: deliveryAvailable
+            ? "Legacy delivery settings apply; the vendor will confirm the address at checkout."
+            : "This vendor does not offer delivery.",
+          deliveryAvailable,
+          collectionAvailable: vendor.offersCollection,
+          deliveryFeeCents: deliveryAvailable ? vendor.deliveryFeeCents : 0,
+          distanceMeters: null,
+          radiusMeters: null,
+          minimumOrderCents: 0,
+          freeDeliveryThresholdCents: null,
+          ruleVersion: null,
+          windowId: null,
+          activeWindowEndsAt: null,
+          nextOpenAt: null,
+        };
+      }
+      const quote = quoteDelivery({
+        settings: {
+          version: rule.version,
+          timezone: rule.timezone,
+          collectionEnabled: rule.collectionEnabled,
+          deliveryEnabled: rule.deliveryEnabled,
+          latitude: rule.latitude,
+          longitude: rule.longitude,
+          minimumOrderCents: rule.minimumOrderCents,
+          baseDeliveryFeeCents: rule.baseDeliveryFeeCents,
+          freeDeliveryThresholdCents: rule.freeDeliveryThresholdCents,
+          defaultRadiusMeters: rule.defaultRadiusMeters,
+        },
+        windows: windows.filter((window) => window.ruleVersionId === rule.id),
+        customerLocation: {
+          latitude: latitude ?? Number.NaN,
+          longitude: longitude ?? Number.NaN,
+        },
+        subtotalCents: vendor.subtotalCents,
+      });
+      return {
+        storeId: vendor.storeId,
+        storeName: vendor.storeName,
+        ...quote,
+        deliveryAvailable: quote.available,
+        collectionAvailable: rule.collectionEnabled,
+      };
+    }),
+  };
+  res.json(CreateCartDeliveryQuoteResponse.parse(response));
 }));
 
 router.post("/cart/items", requireUser, withRefusal(async (req, res) => {

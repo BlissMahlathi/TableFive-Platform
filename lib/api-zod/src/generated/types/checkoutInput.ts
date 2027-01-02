@@ -14,6 +14,16 @@ export interface CheckoutInput {
   fulfilmentByStore?: CheckoutInputFulfilmentByStore;
   /** @maxLength 300 */
   deliveryAddress?: string;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  deliveryLatitude?: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  deliveryLongitude?: number;
   /** @maxLength 300 */
   deliveryInstructions?: string;
   /** @maxLength 80 */

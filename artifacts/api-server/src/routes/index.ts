@@ -14,6 +14,7 @@ import analyticsRouter from "./analytics";
 import financialPolicyRouter from "./financial-policy";
 import refundCasesRouter from "./refund-cases";
 import vendorDirectTransfersRouter from "./vendor-direct-transfers";
+import deliveryRulesRouter from "./delivery-rules";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(analyticsRouter);
 router.use(financialPolicyRouter);
 router.use(refundCasesRouter);
 router.use(vendorDirectTransfersRouter);
+router.use(deliveryRulesRouter);
 
 export default router;

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Clock, CookingPot } from "lucide-react";
+import { ArrowRight, Clock, CookingPot, Truck } from "lucide-react";
 import type { Product, Vendor } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
-import { assetUrl, effectivePrice, formatRand, fulfilment, hasPromo, initials, openLabel, sentence } from "@/lib/format";
+import { assetUrl, effectivePrice, formatDate, formatRand, fulfilment, hasPromo, initials, openLabel, sentence } from "@/lib/format";
 import { toneStyle } from "@/components/brand";
 import { Bone } from "@/components/states";
 
@@ -169,6 +169,47 @@ export function OpenStatus({ vendor, className }: { vendor: Vendor; className?: 
   );
 }
 
+const deliveryStatusLabels = {
+  available: "Delivery available",
+  closed: "Delivery currently closed",
+  not_offered: "Delivery not offered",
+  legacy: "Legacy delivery schedule",
+} as const;
+
+export function DeliveryScheduleInfo({ vendor, compact = false }: { vendor: Vendor; compact?: boolean }) {
+  const schedule = vendor.deliverySchedule;
+  const distance = schedule.radiusMeters === null ? "Not specified" : `${(schedule.radiusMeters / 1000).toLocaleString("en-ZA", { maximumFractionDigits: 1 })} km`;
+  const fee = schedule.status === "not_offered" ? "Not offered" : schedule.feeCents === 0 ? "Free" : formatRand(schedule.feeCents);
+  const minimum = schedule.minimumOrderCents === 0 ? "No minimum" : formatRand(schedule.minimumOrderCents);
+  const nextTime = schedule.status === "closed" ? schedule.nextOpenAt : schedule.activeWindowEndsAt;
+  const nextLabel = schedule.status === "closed" ? "Next delivery" : "Window ends";
+
+  return (
+    <section
+      className={cn(
+        "rounded-2xl border border-border bg-secondary/35",
+        compact ? "mt-3 p-3" : "mx-auto mt-6 max-w-4xl p-4 md:p-5",
+      )}
+      aria-label={`Delivery schedule for ${vendor.name}`}
+      data-testid={`delivery-schedule-${vendor.id}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-2 font-semibold" data-testid={`status-delivery-schedule-${vendor.id}`}>
+          <Truck className="size-4 text-primary" aria-hidden="true" />
+          {deliveryStatusLabels[schedule.status]}
+        </p>
+        {nextTime ? <p className="text-xs font-medium text-muted-foreground" data-testid={`text-delivery-next-time-${vendor.id}`}>{nextLabel}: {formatDate(nextTime, true)} SAST</p> : null}
+      </div>
+      <dl className={cn("mt-3 grid gap-2 text-sm", compact ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4")}>
+        <div><dt className="text-xs text-muted-foreground">Delivery fee</dt><dd className="mt-0.5 font-semibold tabular-nums" data-testid={`text-delivery-schedule-fee-${vendor.id}`}>{fee}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Delivery radius</dt><dd className="mt-0.5 font-semibold" data-testid={`text-delivery-schedule-radius-${vendor.id}`}>{distance}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Minimum order</dt><dd className="mt-0.5 font-semibold tabular-nums" data-testid={`text-delivery-schedule-minimum-${vendor.id}`}>{minimum}</dd></div>
+        {!compact && schedule.status === "closed" && !schedule.nextOpenAt ? <div><dt className="text-xs text-muted-foreground">Next delivery</dt><dd className="mt-0.5 font-semibold" data-testid={`text-delivery-next-time-${vendor.id}`}>Not scheduled</dd></div> : null}
+      </dl>
+    </section>
+  );
+}
+
 /** A little market stall: awning, counter photo, name board. */
 export function VendorCard({ vendor: v, className }: { vendor: Vendor; className?: string }) {
   return (
@@ -194,6 +235,7 @@ export function VendorCard({ vendor: v, className }: { vendor: Vendor; className
           </span>
           <span className="text-muted-foreground">{fulfilment(v)}</span>
         </div>
+        <DeliveryScheduleInfo vendor={v} compact />
       </div>
     </Link>
   );

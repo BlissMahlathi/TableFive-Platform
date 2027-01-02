@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { DeliveryScheduleSummary } from './deliveryScheduleSummary';
 
 export interface Vendor {
   id: number;
@@ -25,6 +26,7 @@ export interface Vendor {
   offersDelivery: boolean;
   offersCollection: boolean;
   deliveryFeeCents: number;
+  deliverySchedule: DeliveryScheduleSummary;
   productCount: number;
   /** Demonstration listing, not a real business */
   isSample: boolean;

@@ -3,9 +3,9 @@ import { Link, useParams } from "wouter";
 import { Search } from "lucide-react";
 import { getGetVendorQueryKey, useGetVendor } from "@workspace/api-client-react";
 import { toneStyle } from "@/components/brand";
-import { OpenStatus, Photo, ProductRow, ProductRowSkeleton, SampleNote, VendorLogo } from "@/components/food";
+import { DeliveryScheduleInfo, OpenStatus, Photo, ProductRow, ProductRowSkeleton, SampleNote, VendorLogo } from "@/components/food";
 import { Bone, EmptyState, ErrorState, btn } from "@/components/states";
-import { errorStatus, formatRand } from "@/lib/format";
+import { errorStatus } from "@/lib/format";
 import { useTitle } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +71,6 @@ function Storefront({ slug }: { slug: string }) {
   const facts: [string, string][] = [
     ["Hours", `${v.opensAt} to ${v.closesAt}`],
     ["Prep time", `About ${v.prepMinutes} min`],
-    ["Delivery", v.offersDelivery ? (v.deliveryFeeCents > 0 ? formatRand(v.deliveryFeeCents) : "Free") : "Not offered"],
     ["Collection", v.offersCollection ? "Available" : "Not offered"],
   ];
 
@@ -97,7 +96,7 @@ function Storefront({ slug }: { slug: string }) {
           <p className="mt-4 text-lg leading-relaxed">{v.description}</p>
         </div>
 
-        <dl className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-y-5 border-y-2 border-ink py-5 md:grid-cols-4">
+        <dl className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-y-5 border-y-2 border-ink py-5 md:grid-cols-3">
           {facts.map(([k, val]) => (
             <div key={k} className="text-center">
               <dt className="text-sm text-muted-foreground">{k}</dt>
@@ -107,6 +106,7 @@ function Storefront({ slug }: { slug: string }) {
             </div>
           ))}
         </dl>
+        <DeliveryScheduleInfo vendor={v} />
         {v.isSample ? (
           <div className="mx-auto mt-5 max-w-4xl">
             <SampleNote />

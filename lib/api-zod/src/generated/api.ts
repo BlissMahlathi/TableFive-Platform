@@ -33,6 +33,14 @@ export const GetMarketplaceHomeResponse = zod.object({
   "offersDelivery": zod.boolean(),
   "offersCollection": zod.boolean(),
   "deliveryFeeCents": zod.int(),
+  "deliverySchedule": zod.object({
+  "status": zod.enum(['available', 'closed', 'not_offered', 'legacy']),
+  "radiusMeters": zod.int().nullable(),
+  "feeCents": zod.int(),
+  "minimumOrderCents": zod.int(),
+  "activeWindowEndsAt": zod.coerce.date().nullable(),
+  "nextOpenAt": zod.coerce.date().nullable()
+}),
   "productCount": zod.int(),
   "isSample": zod.boolean().describe('Demonstration listing, not a real business')
 })),
@@ -82,6 +90,14 @@ export const GetMarketplaceHomeResponse = zod.object({
   "offersDelivery": zod.boolean(),
   "offersCollection": zod.boolean(),
   "deliveryFeeCents": zod.int(),
+  "deliverySchedule": zod.object({
+  "status": zod.enum(['available', 'closed', 'not_offered', 'legacy']),
+  "radiusMeters": zod.int().nullable(),
+  "feeCents": zod.int(),
+  "minimumOrderCents": zod.int(),
+  "activeWindowEndsAt": zod.coerce.date().nullable(),
+  "nextOpenAt": zod.coerce.date().nullable()
+}),
   "productCount": zod.int(),
   "isSample": zod.boolean().describe('Demonstration listing, not a real business')
 }))
@@ -122,6 +138,14 @@ export const ListVendorsResponseItem = zod.object({
   "offersDelivery": zod.boolean(),
   "offersCollection": zod.boolean(),
   "deliveryFeeCents": zod.int(),
+  "deliverySchedule": zod.object({
+  "status": zod.enum(['available', 'closed', 'not_offered', 'legacy']),
+  "radiusMeters": zod.int().nullable(),
+  "feeCents": zod.int(),
+  "minimumOrderCents": zod.int(),
+  "activeWindowEndsAt": zod.coerce.date().nullable(),
+  "nextOpenAt": zod.coerce.date().nullable()
+}),
   "productCount": zod.int(),
   "isSample": zod.boolean().describe('Demonstration listing, not a real business')
 })
@@ -149,6 +173,14 @@ export const GetVendorResponse = zod.object({
   "offersDelivery": zod.boolean(),
   "offersCollection": zod.boolean(),
   "deliveryFeeCents": zod.int(),
+  "deliverySchedule": zod.object({
+  "status": zod.enum(['available', 'closed', 'not_offered', 'legacy']),
+  "radiusMeters": zod.int().nullable(),
+  "feeCents": zod.int(),
+  "minimumOrderCents": zod.int(),
+  "activeWindowEndsAt": zod.coerce.date().nullable(),
+  "nextOpenAt": zod.coerce.date().nullable()
+}),
   "productCount": zod.int(),
   "isSample": zod.boolean().describe('Demonstration listing, not a real business')
 }),
@@ -1688,7 +1720,47 @@ export const GetCartResponse = zod.object({
 })
 
 
+export const createCartDeliveryQuoteBodyLatitudeMin = -90;
+export const createCartDeliveryQuoteBodyLatitudeMax = 90;
+
+export const createCartDeliveryQuoteBodyLongitudeMin = -180;
+export const createCartDeliveryQuoteBodyLongitudeMax = 180;
+
+
+
+export const CreateCartDeliveryQuoteBody = zod.object({
+  "latitude": zod.number().min(createCartDeliveryQuoteBodyLatitudeMin).max(createCartDeliveryQuoteBodyLatitudeMax).nullish(),
+  "longitude": zod.number().min(createCartDeliveryQuoteBodyLongitudeMin).max(createCartDeliveryQuoteBodyLongitudeMax).nullish()
+})
+
+export const CreateCartDeliveryQuoteResponse = zod.object({
+  "vendors": zod.array(zod.object({
+  "storeId": zod.int(),
+  "storeName": zod.string(),
+  "status": zod.enum(['available', 'closed', 'outside_radius', 'below_minimum', 'not_offered', 'invalid_location', 'legacy']),
+  "message": zod.string(),
+  "deliveryAvailable": zod.boolean(),
+  "collectionAvailable": zod.boolean(),
+  "deliveryFeeCents": zod.int(),
+  "distanceMeters": zod.int().nullable(),
+  "radiusMeters": zod.int().nullable(),
+  "minimumOrderCents": zod.int(),
+  "freeDeliveryThresholdCents": zod.int().nullable(),
+  "ruleVersion": zod.int().nullable(),
+  "windowId": zod.int().nullable(),
+  "activeWindowEndsAt": zod.coerce.date().nullable(),
+  "nextOpenAt": zod.coerce.date().nullable()
+}))
+})
+
+
 export const createCheckoutBodyDeliveryAddressMax = 300;
+
+export const createCheckoutBodyDeliveryLatitudeMin = -90;
+export const createCheckoutBodyDeliveryLatitudeMax = 90;
+
+export const createCheckoutBodyDeliveryLongitudeMin = -180;
+export const createCheckoutBodyDeliveryLongitudeMax = 180;
 
 export const createCheckoutBodyDeliveryInstructionsMax = 300;
 
@@ -1701,9 +1773,17 @@ export const CreateCheckoutBody = zod.object({
   "checkoutKey": zod.uuid(),
   "fulfilmentByStore": zod.record(zod.string(), zod.enum(['collection', 'delivery'])).optional(),
   "deliveryAddress": zod.string().max(createCheckoutBodyDeliveryAddressMax).optional(),
+  "deliveryLatitude": zod.number().min(createCheckoutBodyDeliveryLatitudeMin).max(createCheckoutBodyDeliveryLatitudeMax).optional(),
+  "deliveryLongitude": zod.number().min(createCheckoutBodyDeliveryLongitudeMin).max(createCheckoutBodyDeliveryLongitudeMax).optional(),
   "deliveryInstructions": zod.string().max(createCheckoutBodyDeliveryInstructionsMax).optional(),
   "batchWave": zod.string().max(createCheckoutBodyBatchWaveMax).optional()
 })
+
+export const createCheckoutResponseOrdersItemDeliveryLatitudeMin = -90;
+export const createCheckoutResponseOrdersItemDeliveryLatitudeMax = 90;
+
+export const createCheckoutResponseOrdersItemDeliveryLongitudeMin = -180;
+export const createCheckoutResponseOrdersItemDeliveryLongitudeMax = 180;
 
 export const createCheckoutResponseOrdersItemBankTransferOneAmountCentsMin = 1;
 
@@ -1735,6 +1815,8 @@ export const CreateCheckoutResponse = zod.object({
   "status": zod.string(),
   "fulfilmentMethod": zod.enum(['collection', 'delivery']),
   "deliveryAddress": zod.string().nullable(),
+  "deliveryLatitude": zod.number().min(createCheckoutResponseOrdersItemDeliveryLatitudeMin).max(createCheckoutResponseOrdersItemDeliveryLatitudeMax).nullable(),
+  "deliveryLongitude": zod.number().min(createCheckoutResponseOrdersItemDeliveryLongitudeMin).max(createCheckoutResponseOrdersItemDeliveryLongitudeMax).nullable(),
   "deliveryInstructions": zod.string().nullable(),
   "subtotalCents": zod.int(),
   "commissionRateBps": zod.int().nullable(),
@@ -1788,6 +1870,12 @@ export const CreateCheckoutResponse = zod.object({
 })
 
 
+export const listCustomerOrdersResponseDeliveryLatitudeMin = -90;
+export const listCustomerOrdersResponseDeliveryLatitudeMax = 90;
+
+export const listCustomerOrdersResponseDeliveryLongitudeMin = -180;
+export const listCustomerOrdersResponseDeliveryLongitudeMax = 180;
+
 export const listCustomerOrdersResponseBankTransferOneAmountCentsMin = 1;
 
 
@@ -1807,6 +1895,8 @@ export const ListCustomerOrdersResponseItem = zod.object({
   "status": zod.string(),
   "fulfilmentMethod": zod.enum(['collection', 'delivery']),
   "deliveryAddress": zod.string().nullable(),
+  "deliveryLatitude": zod.number().min(listCustomerOrdersResponseDeliveryLatitudeMin).max(listCustomerOrdersResponseDeliveryLatitudeMax).nullable(),
+  "deliveryLongitude": zod.number().min(listCustomerOrdersResponseDeliveryLongitudeMin).max(listCustomerOrdersResponseDeliveryLongitudeMax).nullable(),
   "deliveryInstructions": zod.string().nullable(),
   "subtotalCents": zod.int(),
   "commissionRateBps": zod.int().nullable(),
@@ -1867,6 +1957,12 @@ export const GetCustomerOrderParams = zod.object({
   "orderId": zod.coerce.number().int().min(getCustomerOrderPathOrderIdMin)
 })
 
+export const getCustomerOrderResponseDeliveryLatitudeMin = -90;
+export const getCustomerOrderResponseDeliveryLatitudeMax = 90;
+
+export const getCustomerOrderResponseDeliveryLongitudeMin = -180;
+export const getCustomerOrderResponseDeliveryLongitudeMax = 180;
+
 export const getCustomerOrderResponseBankTransferOneAmountCentsMin = 1;
 
 
@@ -1886,6 +1982,8 @@ export const GetCustomerOrderResponse = zod.object({
   "status": zod.string(),
   "fulfilmentMethod": zod.enum(['collection', 'delivery']),
   "deliveryAddress": zod.string().nullable(),
+  "deliveryLatitude": zod.number().min(getCustomerOrderResponseDeliveryLatitudeMin).max(getCustomerOrderResponseDeliveryLatitudeMax).nullable(),
+  "deliveryLongitude": zod.number().min(getCustomerOrderResponseDeliveryLongitudeMin).max(getCustomerOrderResponseDeliveryLongitudeMax).nullable(),
   "deliveryInstructions": zod.string().nullable(),
   "subtotalCents": zod.int(),
   "commissionRateBps": zod.int().nullable(),
@@ -1937,6 +2035,12 @@ export const GetCustomerOrderResponse = zod.object({
 })
 
 
+export const listVendorOrdersResponseDeliveryLatitudeMin = -90;
+export const listVendorOrdersResponseDeliveryLatitudeMax = 90;
+
+export const listVendorOrdersResponseDeliveryLongitudeMin = -180;
+export const listVendorOrdersResponseDeliveryLongitudeMax = 180;
+
 export const listVendorOrdersResponseBankTransferOneAmountCentsMin = 1;
 
 
@@ -1956,6 +2060,8 @@ export const ListVendorOrdersResponseItem = zod.object({
   "status": zod.string(),
   "fulfilmentMethod": zod.enum(['collection', 'delivery']),
   "deliveryAddress": zod.string().nullable(),
+  "deliveryLatitude": zod.number().min(listVendorOrdersResponseDeliveryLatitudeMin).max(listVendorOrdersResponseDeliveryLatitudeMax).nullable(),
+  "deliveryLongitude": zod.number().min(listVendorOrdersResponseDeliveryLongitudeMin).max(listVendorOrdersResponseDeliveryLongitudeMax).nullable(),
   "deliveryInstructions": zod.string().nullable(),
   "subtotalCents": zod.int(),
   "commissionRateBps": zod.int().nullable(),
@@ -2032,6 +2138,12 @@ export const UpdateVendorOrderStatusBody = zod.object({
   "confirmNoTransferReceived": zod.boolean().optional()
 })
 
+export const updateVendorOrderStatusResponseDeliveryLatitudeMin = -90;
+export const updateVendorOrderStatusResponseDeliveryLatitudeMax = 90;
+
+export const updateVendorOrderStatusResponseDeliveryLongitudeMin = -180;
+export const updateVendorOrderStatusResponseDeliveryLongitudeMax = 180;
+
 export const updateVendorOrderStatusResponseBankTransferOneAmountCentsMin = 1;
 
 
@@ -2051,6 +2163,8 @@ export const UpdateVendorOrderStatusResponse = zod.object({
   "status": zod.string(),
   "fulfilmentMethod": zod.enum(['collection', 'delivery']),
   "deliveryAddress": zod.string().nullable(),
+  "deliveryLatitude": zod.number().min(updateVendorOrderStatusResponseDeliveryLatitudeMin).max(updateVendorOrderStatusResponseDeliveryLatitudeMax).nullable(),
+  "deliveryLongitude": zod.number().min(updateVendorOrderStatusResponseDeliveryLongitudeMin).max(updateVendorOrderStatusResponseDeliveryLongitudeMax).nullable(),
   "deliveryInstructions": zod.string().nullable(),
   "subtotalCents": zod.int(),
   "commissionRateBps": zod.int().nullable(),
@@ -2110,6 +2224,12 @@ export const ConfirmVendorDirectTransferParams = zod.object({
   "orderId": zod.coerce.number().int().min(confirmVendorDirectTransferPathOrderIdMin)
 })
 
+export const confirmVendorDirectTransferResponseDeliveryLatitudeMin = -90;
+export const confirmVendorDirectTransferResponseDeliveryLatitudeMax = 90;
+
+export const confirmVendorDirectTransferResponseDeliveryLongitudeMin = -180;
+export const confirmVendorDirectTransferResponseDeliveryLongitudeMax = 180;
+
 export const confirmVendorDirectTransferResponseBankTransferOneAmountCentsMin = 1;
 
 
@@ -2129,6 +2249,8 @@ export const ConfirmVendorDirectTransferResponse = zod.object({
   "status": zod.string(),
   "fulfilmentMethod": zod.enum(['collection', 'delivery']),
   "deliveryAddress": zod.string().nullable(),
+  "deliveryLatitude": zod.number().min(confirmVendorDirectTransferResponseDeliveryLatitudeMin).max(confirmVendorDirectTransferResponseDeliveryLatitudeMax).nullable(),
+  "deliveryLongitude": zod.number().min(confirmVendorDirectTransferResponseDeliveryLongitudeMin).max(confirmVendorDirectTransferResponseDeliveryLongitudeMax).nullable(),
   "deliveryInstructions": zod.string().nullable(),
   "subtotalCents": zod.int(),
   "commissionRateBps": zod.int().nullable(),
@@ -2892,6 +3014,238 @@ export const UpdateVendorStoreResponse = zod.object({
   "activatedAt": zod.coerce.date().nullable(),
   "status": zod.string()
 }))
+
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneLatitudeMin = -90;
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneLatitudeMax = 90;
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneLongitudeMin = -180;
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneLongitudeMax = 180;
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneMinimumOrderCentsMin = 0;
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneMinimumOrderCentsMax = 10000000;
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneBaseDeliveryFeeCentsMin = 0;
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneBaseDeliveryFeeCentsMax = 10000000;
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneFreeDeliveryThresholdCentsMin = 0;
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneFreeDeliveryThresholdCentsMax = 10000000;
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneDefaultRadiusMetersMin = 100;
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneDefaultRadiusMetersMax = 500000;
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDayOfWeekMin = 0;
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDayOfWeekMax = 6;
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemStartLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemEndLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemRadiusMetersMin = 100;
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemRadiusMetersMax = 500000;
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDeliveryFeeOverrideCentsMin = 0;
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDeliveryFeeOverrideCentsMax = 10000000;
+
+export const getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsMax = 56;
+
+export const getVendorStoreDeliveryRulesResponseWindowsItemOneDayOfWeekMin = 0;
+export const getVendorStoreDeliveryRulesResponseWindowsItemOneDayOfWeekMax = 6;
+
+export const getVendorStoreDeliveryRulesResponseWindowsItemOneStartLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getVendorStoreDeliveryRulesResponseWindowsItemOneEndLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getVendorStoreDeliveryRulesResponseWindowsItemOneRadiusMetersMin = 100;
+export const getVendorStoreDeliveryRulesResponseWindowsItemOneRadiusMetersMax = 500000;
+
+export const getVendorStoreDeliveryRulesResponseWindowsItemOneDeliveryFeeOverrideCentsMin = 0;
+export const getVendorStoreDeliveryRulesResponseWindowsItemOneDeliveryFeeOverrideCentsMax = 10000000;
+
+
+
+export const GetVendorStoreDeliveryRulesResponse = zod.object({
+  "featureEnabled": zod.boolean().describe('Feature flag and reviewed database migration are active'),
+  "settings": zod.union([zod.object({
+  "collectionEnabled": zod.boolean(),
+  "deliveryEnabled": zod.boolean(),
+  "latitude": zod.number().min(getVendorStoreDeliveryRulesResponseSettingsOneOneLatitudeMin).max(getVendorStoreDeliveryRulesResponseSettingsOneOneLatitudeMax).nullable(),
+  "longitude": zod.number().min(getVendorStoreDeliveryRulesResponseSettingsOneOneLongitudeMin).max(getVendorStoreDeliveryRulesResponseSettingsOneOneLongitudeMax).nullable(),
+  "minimumOrderCents": zod.int().min(getVendorStoreDeliveryRulesResponseSettingsOneOneMinimumOrderCentsMin).max(getVendorStoreDeliveryRulesResponseSettingsOneOneMinimumOrderCentsMax),
+  "baseDeliveryFeeCents": zod.int().min(getVendorStoreDeliveryRulesResponseSettingsOneOneBaseDeliveryFeeCentsMin).max(getVendorStoreDeliveryRulesResponseSettingsOneOneBaseDeliveryFeeCentsMax),
+  "freeDeliveryThresholdCents": zod.int().min(getVendorStoreDeliveryRulesResponseSettingsOneOneFreeDeliveryThresholdCentsMin).max(getVendorStoreDeliveryRulesResponseSettingsOneOneFreeDeliveryThresholdCentsMax).nullable(),
+  "defaultRadiusMeters": zod.int().min(getVendorStoreDeliveryRulesResponseSettingsOneOneDefaultRadiusMetersMin).max(getVendorStoreDeliveryRulesResponseSettingsOneOneDefaultRadiusMetersMax),
+  "windows": zod.array(zod.object({
+  "dayOfWeek": zod.int().min(getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDayOfWeekMin).max(getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDayOfWeekMax),
+  "startLocalTime": zod.string().regex(getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemStartLocalTimeRegExp),
+  "endLocalTime": zod.string().regex(getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemEndLocalTimeRegExp),
+  "deliveryAllowed": zod.boolean(),
+  "radiusMeters": zod.int().min(getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemRadiusMetersMin).max(getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemRadiusMetersMax).nullable(),
+  "deliveryFeeOverrideCents": zod.int().min(getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDeliveryFeeOverrideCentsMin).max(getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDeliveryFeeOverrideCentsMax).nullable()
+})).max(getVendorStoreDeliveryRulesResponseSettingsOneOneWindowsMax)
+}).and(zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "version": zod.int(),
+  "timezone": zod.enum(['Africa/Johannesburg']),
+  "status": zod.enum(['active', 'retired']),
+  "createdAt": zod.coerce.date()
+})),zod.null()]),
+  "windows": zod.array(zod.object({
+  "dayOfWeek": zod.int().min(getVendorStoreDeliveryRulesResponseWindowsItemOneDayOfWeekMin).max(getVendorStoreDeliveryRulesResponseWindowsItemOneDayOfWeekMax),
+  "startLocalTime": zod.string().regex(getVendorStoreDeliveryRulesResponseWindowsItemOneStartLocalTimeRegExp),
+  "endLocalTime": zod.string().regex(getVendorStoreDeliveryRulesResponseWindowsItemOneEndLocalTimeRegExp),
+  "deliveryAllowed": zod.boolean(),
+  "radiusMeters": zod.int().min(getVendorStoreDeliveryRulesResponseWindowsItemOneRadiusMetersMin).max(getVendorStoreDeliveryRulesResponseWindowsItemOneRadiusMetersMax).nullable(),
+  "deliveryFeeOverrideCents": zod.int().min(getVendorStoreDeliveryRulesResponseWindowsItemOneDeliveryFeeOverrideCentsMin).max(getVendorStoreDeliveryRulesResponseWindowsItemOneDeliveryFeeOverrideCentsMax).nullable()
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "legacySettings": zod.object({
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int(),
+  "deliveryRadiusKm": zod.int().nullable()
+})
+})
+
+
+export const saveVendorStoreDeliveryRulesBodyLatitudeMin = -90;
+export const saveVendorStoreDeliveryRulesBodyLatitudeMax = 90;
+
+export const saveVendorStoreDeliveryRulesBodyLongitudeMin = -180;
+export const saveVendorStoreDeliveryRulesBodyLongitudeMax = 180;
+
+export const saveVendorStoreDeliveryRulesBodyMinimumOrderCentsMin = 0;
+export const saveVendorStoreDeliveryRulesBodyMinimumOrderCentsMax = 10000000;
+
+export const saveVendorStoreDeliveryRulesBodyBaseDeliveryFeeCentsMin = 0;
+export const saveVendorStoreDeliveryRulesBodyBaseDeliveryFeeCentsMax = 10000000;
+
+export const saveVendorStoreDeliveryRulesBodyFreeDeliveryThresholdCentsMin = 0;
+export const saveVendorStoreDeliveryRulesBodyFreeDeliveryThresholdCentsMax = 10000000;
+
+export const saveVendorStoreDeliveryRulesBodyDefaultRadiusMetersMin = 100;
+export const saveVendorStoreDeliveryRulesBodyDefaultRadiusMetersMax = 500000;
+
+export const saveVendorStoreDeliveryRulesBodyWindowsItemDayOfWeekMin = 0;
+export const saveVendorStoreDeliveryRulesBodyWindowsItemDayOfWeekMax = 6;
+
+export const saveVendorStoreDeliveryRulesBodyWindowsItemStartLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveVendorStoreDeliveryRulesBodyWindowsItemEndLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveVendorStoreDeliveryRulesBodyWindowsItemRadiusMetersMin = 100;
+export const saveVendorStoreDeliveryRulesBodyWindowsItemRadiusMetersMax = 500000;
+
+export const saveVendorStoreDeliveryRulesBodyWindowsItemDeliveryFeeOverrideCentsMin = 0;
+export const saveVendorStoreDeliveryRulesBodyWindowsItemDeliveryFeeOverrideCentsMax = 10000000;
+
+export const saveVendorStoreDeliveryRulesBodyWindowsMax = 56;
+
+
+
+export const SaveVendorStoreDeliveryRulesBody = zod.object({
+  "collectionEnabled": zod.boolean(),
+  "deliveryEnabled": zod.boolean(),
+  "latitude": zod.number().min(saveVendorStoreDeliveryRulesBodyLatitudeMin).max(saveVendorStoreDeliveryRulesBodyLatitudeMax).nullable(),
+  "longitude": zod.number().min(saveVendorStoreDeliveryRulesBodyLongitudeMin).max(saveVendorStoreDeliveryRulesBodyLongitudeMax).nullable(),
+  "minimumOrderCents": zod.int().min(saveVendorStoreDeliveryRulesBodyMinimumOrderCentsMin).max(saveVendorStoreDeliveryRulesBodyMinimumOrderCentsMax),
+  "baseDeliveryFeeCents": zod.int().min(saveVendorStoreDeliveryRulesBodyBaseDeliveryFeeCentsMin).max(saveVendorStoreDeliveryRulesBodyBaseDeliveryFeeCentsMax),
+  "freeDeliveryThresholdCents": zod.int().min(saveVendorStoreDeliveryRulesBodyFreeDeliveryThresholdCentsMin).max(saveVendorStoreDeliveryRulesBodyFreeDeliveryThresholdCentsMax).nullable(),
+  "defaultRadiusMeters": zod.int().min(saveVendorStoreDeliveryRulesBodyDefaultRadiusMetersMin).max(saveVendorStoreDeliveryRulesBodyDefaultRadiusMetersMax),
+  "windows": zod.array(zod.object({
+  "dayOfWeek": zod.int().min(saveVendorStoreDeliveryRulesBodyWindowsItemDayOfWeekMin).max(saveVendorStoreDeliveryRulesBodyWindowsItemDayOfWeekMax),
+  "startLocalTime": zod.string().regex(saveVendorStoreDeliveryRulesBodyWindowsItemStartLocalTimeRegExp),
+  "endLocalTime": zod.string().regex(saveVendorStoreDeliveryRulesBodyWindowsItemEndLocalTimeRegExp),
+  "deliveryAllowed": zod.boolean(),
+  "radiusMeters": zod.int().min(saveVendorStoreDeliveryRulesBodyWindowsItemRadiusMetersMin).max(saveVendorStoreDeliveryRulesBodyWindowsItemRadiusMetersMax).nullable(),
+  "deliveryFeeOverrideCents": zod.int().min(saveVendorStoreDeliveryRulesBodyWindowsItemDeliveryFeeOverrideCentsMin).max(saveVendorStoreDeliveryRulesBodyWindowsItemDeliveryFeeOverrideCentsMax).nullable()
+})).max(saveVendorStoreDeliveryRulesBodyWindowsMax)
+})
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneLatitudeMin = -90;
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneLatitudeMax = 90;
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneLongitudeMin = -180;
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneLongitudeMax = 180;
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneMinimumOrderCentsMin = 0;
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneMinimumOrderCentsMax = 10000000;
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneBaseDeliveryFeeCentsMin = 0;
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneBaseDeliveryFeeCentsMax = 10000000;
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneFreeDeliveryThresholdCentsMin = 0;
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneFreeDeliveryThresholdCentsMax = 10000000;
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneDefaultRadiusMetersMin = 100;
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneDefaultRadiusMetersMax = 500000;
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDayOfWeekMin = 0;
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDayOfWeekMax = 6;
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemStartLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemEndLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemRadiusMetersMin = 100;
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemRadiusMetersMax = 500000;
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDeliveryFeeOverrideCentsMin = 0;
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDeliveryFeeOverrideCentsMax = 10000000;
+
+export const saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsMax = 56;
+
+export const saveVendorStoreDeliveryRulesResponseWindowsItemOneDayOfWeekMin = 0;
+export const saveVendorStoreDeliveryRulesResponseWindowsItemOneDayOfWeekMax = 6;
+
+export const saveVendorStoreDeliveryRulesResponseWindowsItemOneStartLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveVendorStoreDeliveryRulesResponseWindowsItemOneEndLocalTimeRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveVendorStoreDeliveryRulesResponseWindowsItemOneRadiusMetersMin = 100;
+export const saveVendorStoreDeliveryRulesResponseWindowsItemOneRadiusMetersMax = 500000;
+
+export const saveVendorStoreDeliveryRulesResponseWindowsItemOneDeliveryFeeOverrideCentsMin = 0;
+export const saveVendorStoreDeliveryRulesResponseWindowsItemOneDeliveryFeeOverrideCentsMax = 10000000;
+
+
+
+export const SaveVendorStoreDeliveryRulesResponse = zod.object({
+  "featureEnabled": zod.boolean().describe('Feature flag and reviewed database migration are active'),
+  "settings": zod.union([zod.object({
+  "collectionEnabled": zod.boolean(),
+  "deliveryEnabled": zod.boolean(),
+  "latitude": zod.number().min(saveVendorStoreDeliveryRulesResponseSettingsOneOneLatitudeMin).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneLatitudeMax).nullable(),
+  "longitude": zod.number().min(saveVendorStoreDeliveryRulesResponseSettingsOneOneLongitudeMin).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneLongitudeMax).nullable(),
+  "minimumOrderCents": zod.int().min(saveVendorStoreDeliveryRulesResponseSettingsOneOneMinimumOrderCentsMin).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneMinimumOrderCentsMax),
+  "baseDeliveryFeeCents": zod.int().min(saveVendorStoreDeliveryRulesResponseSettingsOneOneBaseDeliveryFeeCentsMin).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneBaseDeliveryFeeCentsMax),
+  "freeDeliveryThresholdCents": zod.int().min(saveVendorStoreDeliveryRulesResponseSettingsOneOneFreeDeliveryThresholdCentsMin).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneFreeDeliveryThresholdCentsMax).nullable(),
+  "defaultRadiusMeters": zod.int().min(saveVendorStoreDeliveryRulesResponseSettingsOneOneDefaultRadiusMetersMin).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneDefaultRadiusMetersMax),
+  "windows": zod.array(zod.object({
+  "dayOfWeek": zod.int().min(saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDayOfWeekMin).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDayOfWeekMax),
+  "startLocalTime": zod.string().regex(saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemStartLocalTimeRegExp),
+  "endLocalTime": zod.string().regex(saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemEndLocalTimeRegExp),
+  "deliveryAllowed": zod.boolean(),
+  "radiusMeters": zod.int().min(saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemRadiusMetersMin).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemRadiusMetersMax).nullable(),
+  "deliveryFeeOverrideCents": zod.int().min(saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDeliveryFeeOverrideCentsMin).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsItemDeliveryFeeOverrideCentsMax).nullable()
+})).max(saveVendorStoreDeliveryRulesResponseSettingsOneOneWindowsMax)
+}).and(zod.object({
+  "id": zod.int(),
+  "storeId": zod.int(),
+  "version": zod.int(),
+  "timezone": zod.enum(['Africa/Johannesburg']),
+  "status": zod.enum(['active', 'retired']),
+  "createdAt": zod.coerce.date()
+})),zod.null()]),
+  "windows": zod.array(zod.object({
+  "dayOfWeek": zod.int().min(saveVendorStoreDeliveryRulesResponseWindowsItemOneDayOfWeekMin).max(saveVendorStoreDeliveryRulesResponseWindowsItemOneDayOfWeekMax),
+  "startLocalTime": zod.string().regex(saveVendorStoreDeliveryRulesResponseWindowsItemOneStartLocalTimeRegExp),
+  "endLocalTime": zod.string().regex(saveVendorStoreDeliveryRulesResponseWindowsItemOneEndLocalTimeRegExp),
+  "deliveryAllowed": zod.boolean(),
+  "radiusMeters": zod.int().min(saveVendorStoreDeliveryRulesResponseWindowsItemOneRadiusMetersMin).max(saveVendorStoreDeliveryRulesResponseWindowsItemOneRadiusMetersMax).nullable(),
+  "deliveryFeeOverrideCents": zod.int().min(saveVendorStoreDeliveryRulesResponseWindowsItemOneDeliveryFeeOverrideCentsMin).max(saveVendorStoreDeliveryRulesResponseWindowsItemOneDeliveryFeeOverrideCentsMax).nullable()
+}).and(zod.object({
+  "id": zod.int()
+}))),
+  "legacySettings": zod.object({
+  "offersDelivery": zod.boolean(),
+  "offersCollection": zod.boolean(),
+  "deliveryFeeCents": zod.int(),
+  "deliveryRadiusKm": zod.int().nullable()
+})
+})
 
 
 export const getVendorMenuResponseProductsItemOneNameMin = 1;

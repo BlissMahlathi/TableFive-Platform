@@ -31,6 +31,7 @@ import type {
   ApiErrorBody,
   AuditEntry,
   Availability,
+  CartDeliveryQuoteResponse,
   CartResponse,
   Category,
   CategoryInput,
@@ -39,6 +40,7 @@ import type {
   CheckoutResponse,
   DeliveryPartner,
   DeliveryPartnerInput,
+  DeliveryQuoteInput,
   DirectTransferAccountDecision,
   DirectTransferAccountInput,
   FinancialPolicy,
@@ -65,6 +67,7 @@ import type {
   RoleChange,
   StoreDeliveryPolicy,
   StoreDeliveryPolicyInput,
+  StoreDeliveryRuleInput,
   UploadVendorLogo200,
   User,
   Vendor,
@@ -92,6 +95,7 @@ import type {
   VendorPayoutSetupResponse,
   VendorPayoutSetupState,
   VendorStore,
+  VendorStoreDeliveryRulesResponse,
   VendorStoreInput,
   VendorStorefront
 } from './api.schemas';
@@ -3774,6 +3778,74 @@ export function useGetCart<TData = Awaited<ReturnType<typeof getCart>>, TError =
 
 
 
+export const getCreateCartDeliveryQuoteUrl = () => {
+
+
+
+
+  return `/api/cart/delivery-quote`
+}
+
+export const createCartDeliveryQuote = async (deliveryQuoteInput: DeliveryQuoteInput, options?: Parameters<typeof customFetch>[1]): Promise<CartDeliveryQuoteResponse> => {
+
+  return customFetch<CartDeliveryQuoteResponse>(getCreateCartDeliveryQuoteUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deliveryQuoteInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCartDeliveryQuoteMutationKey = () => ['createCartDeliveryQuote'] as const;
+
+export const getCreateCartDeliveryQuoteMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCartDeliveryQuote>>, TError,CreateCartDeliveryQuoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCartDeliveryQuote>>, TError,CreateCartDeliveryQuoteMutationVariables, TContext> => {
+
+const mutationKey = getCreateCartDeliveryQuoteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCartDeliveryQuote>>, CreateCartDeliveryQuoteMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCartDeliveryQuote(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCartDeliveryQuoteMutationResult = NonNullable<Awaited<ReturnType<typeof createCartDeliveryQuote>>>
+    export type CreateCartDeliveryQuoteMutationBody = BodyType<DeliveryQuoteInput>
+    export type CreateCartDeliveryQuoteMutationError = ErrorType<void>
+    export type CreateCartDeliveryQuoteMutationVariables = {data: BodyType<DeliveryQuoteInput>}
+
+    export const useCreateCartDeliveryQuote = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCartDeliveryQuote>>, TError,CreateCartDeliveryQuoteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createCartDeliveryQuote>>,
+        TError,
+        CreateCartDeliveryQuoteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCartDeliveryQuoteMutationOptions(options), queryClient);
+    }
+
 export const getCreateCheckoutUrl = () => {
 
 
@@ -5706,6 +5778,168 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateVendorStoreMutationOptions(options), queryClient);
+    }
+
+export const getGetVendorStoreDeliveryRulesUrl = () => {
+
+
+
+
+  return `/api/vendor/store/delivery-rules`
+}
+
+export const getVendorStoreDeliveryRules = async ( options?: Parameters<typeof customFetch>[1]): Promise<VendorStoreDeliveryRulesResponse> => {
+
+  return customFetch<VendorStoreDeliveryRulesResponse>(getGetVendorStoreDeliveryRulesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVendorStoreDeliveryRulesQueryKey = () => {
+    return [
+    `/api/vendor/store/delivery-rules`
+    ] as const;
+    }
+
+
+export const getGetVendorStoreDeliveryRulesQueryOptions = <TData = Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVendorStoreDeliveryRulesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>> = ({ signal }) => getVendorStoreDeliveryRules({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVendorStoreDeliveryRulesQueryResult = NonNullable<Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>>
+export type GetVendorStoreDeliveryRulesQueryError = ErrorType<void>
+
+
+export function useGetVendorStoreDeliveryRules<TData = Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorStoreDeliveryRules<TData = Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>,
+          TError,
+          Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorStoreDeliveryRules<TData = Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVendorStoreDeliveryRules<TData = Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVendorStoreDeliveryRules>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVendorStoreDeliveryRulesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveVendorStoreDeliveryRulesUrl = () => {
+
+
+
+
+  return `/api/vendor/store/delivery-rules`
+}
+
+export const saveVendorStoreDeliveryRules = async (storeDeliveryRuleInput: StoreDeliveryRuleInput, options?: Parameters<typeof customFetch>[1]): Promise<VendorStoreDeliveryRulesResponse> => {
+
+  return customFetch<VendorStoreDeliveryRulesResponse>(getSaveVendorStoreDeliveryRulesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(storeDeliveryRuleInput)
+  }
+);}
+
+
+
+
+
+export const getSaveVendorStoreDeliveryRulesMutationKey = () => ['saveVendorStoreDeliveryRules'] as const;
+
+export const getSaveVendorStoreDeliveryRulesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveVendorStoreDeliveryRules>>, TError,SaveVendorStoreDeliveryRulesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveVendorStoreDeliveryRules>>, TError,SaveVendorStoreDeliveryRulesMutationVariables, TContext> => {
+
+const mutationKey = getSaveVendorStoreDeliveryRulesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveVendorStoreDeliveryRules>>, SaveVendorStoreDeliveryRulesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveVendorStoreDeliveryRules(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveVendorStoreDeliveryRulesMutationResult = NonNullable<Awaited<ReturnType<typeof saveVendorStoreDeliveryRules>>>
+    export type SaveVendorStoreDeliveryRulesMutationBody = BodyType<StoreDeliveryRuleInput>
+    export type SaveVendorStoreDeliveryRulesMutationError = ErrorType<void>
+    export type SaveVendorStoreDeliveryRulesMutationVariables = {data: BodyType<StoreDeliveryRuleInput>}
+
+    export const useSaveVendorStoreDeliveryRules = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveVendorStoreDeliveryRules>>, TError,SaveVendorStoreDeliveryRulesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveVendorStoreDeliveryRules>>,
+        TError,
+        SaveVendorStoreDeliveryRulesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveVendorStoreDeliveryRulesMutationOptions(options), queryClient);
     }
 
 export const getGetVendorMenuUrl = () => {

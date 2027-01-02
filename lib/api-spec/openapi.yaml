@@ -634,6 +634,23 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CartResponse" }
         "401": { description: Sign-in required }
+  /cart/delivery-quote:
+    post:
+      operationId: createCartDeliveryQuote
+      tags: [marketplace]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeliveryQuoteInput" }
+      responses:
+        "200":
+          description: Per-vendor delivery eligibility and fees for the signed-in customer's cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CartDeliveryQuoteResponse" }
+        "400": { description: Invalid location }
+        "401": { description: Sign-in required }
   /checkout:
     post:
       operationId: createCheckout
@@ -991,6 +1008,34 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/VendorStore" }
+  /vendor/store/delivery-rules:
+    get:
+      operationId: getVendorStoreDeliveryRules
+      tags: [vendor]
+      responses:
+        "200":
+          description: Current rule version and legacy fallback for the signed-in vendor's store
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorStoreDeliveryRulesResponse" }
+        "403": { description: Approved vendor store required }
+    put:
+      operationId: saveVendorStoreDeliveryRules
+      tags: [vendor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StoreDeliveryRuleInput" }
+      responses:
+        "200":
+          description: New immutable delivery-rule version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorStoreDeliveryRulesResponse" }
+        "400": { description: Invalid delivery rules }
+        "403": { description: Approved vendor store required }
+        "409": { description: Delivery settings conflict with the current store profile }
   # Photo bytes are not part of the generated client: vendor photo and logo
   # uploads take raw image bodies and return { url }; GET /photos/{id} serves them.
   /vendor/menu:
@@ -1181,7 +1226,7 @@ components:
         productCount: { type: integer }
     Vendor:
       type: object
-      required: [id, slug, name, description, businessType, area, logoUrl, coverUrl, opensAt, closesAt, isOpen, prepMinutes, offersDelivery, offersCollection, deliveryFeeCents, productCount, isSample]
+      required: [id, slug, name, description, businessType, area, logoUrl, coverUrl, opensAt, closesAt, isOpen, prepMinutes, offersDelivery, offersCollection, deliveryFeeCents, deliverySchedule, productCount, isSample]
       properties:
         id: { type: integer }
         slug: { type: string }
@@ -1198,8 +1243,19 @@ components:
         offersDelivery: { type: boolean }
         offersCollection: { type: boolean }
         deliveryFeeCents: { type: integer }
+        deliverySchedule: { $ref: "#/components/schemas/DeliveryScheduleSummary" }
         productCount: { type: integer }
         isSample: { type: boolean, description: "Demonstration listing, not a real business" }
+    DeliveryScheduleSummary:
+      type: object
+      required: [status, radiusMeters, feeCents, minimumOrderCents, activeWindowEndsAt, nextOpenAt]
+      properties:
+        status: { type: string, enum: [available, closed, not_offered, legacy] }
+        radiusMeters: { type: ["integer", "null"] }
+        feeCents: { type: integer }
+        minimumOrderCents: { type: integer }
+        activeWindowEndsAt: { type: ["string", "null"], format: date-time }
+        nextOpenAt: { type: ["string", "null"], format: date-time }
     Product:
       type: object
       required: [id, name, description, imageUrl, basePriceCents, promoPriceCents, isAvailable, prepMinutes, dietary, categoryName, vendorName, vendorSlug, isSample]
@@ -1642,7 +1698,7 @@ components:
         createdAt: { type: string, format: date-time }
     OrderRecord:
       type: object
-      required: [id, orderNumber, checkoutId, paymentMethod, batchWave, pickupPin, runnerName, runnerPhone, storeId, storeName, storeSlug, status, fulfilmentMethod, deliveryAddress, deliveryInstructions, subtotalCents, commissionRateBps, commissionCents, deliveryFeeCents, totalCents, createdAt, updatedAt, items, history, allowedNextStatuses, bankTransfer]
+      required: [id, orderNumber, checkoutId, paymentMethod, batchWave, pickupPin, runnerName, runnerPhone, storeId, storeName, storeSlug, status, fulfilmentMethod, deliveryAddress, deliveryLatitude, deliveryLongitude, deliveryInstructions, subtotalCents, commissionRateBps, commissionCents, deliveryFeeCents, totalCents, createdAt, updatedAt, items, history, allowedNextStatuses, bankTransfer]
       properties:
         id: { type: integer }
         orderNumber: { type: string }
@@ -1658,6 +1714,8 @@ components:
         status: { type: string }
         fulfilmentMethod: { type: string, enum: [collection, delivery] }
         deliveryAddress: { type: ["string", "null"] }
+        deliveryLatitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        deliveryLongitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
         deliveryInstructions: { type: ["string", "null"] }
         subtotalCents: { type: integer }
         commissionRateBps: { type: ["integer", "null"] }
@@ -1725,6 +1783,92 @@ components:
         subtotalCents: { type: integer }
         directTransferEnabled: { type: boolean }
         directTransferDeliveryEnabled: { type: boolean }
+    DeliveryQuoteInput:
+      type: object
+      properties:
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+    DeliveryWindowInput:
+      type: object
+      required: [dayOfWeek, startLocalTime, endLocalTime, deliveryAllowed, radiusMeters, deliveryFeeOverrideCents]
+      properties:
+        dayOfWeek: { type: integer, minimum: 0, maximum: 6 }
+        startLocalTime: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        endLocalTime: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        deliveryAllowed: { type: boolean }
+        radiusMeters: { type: [integer, "null"], minimum: 100, maximum: 500000 }
+        deliveryFeeOverrideCents: { type: ["integer", "null"], minimum: 0, maximum: 10000000 }
+    DeliveryWindowRecord:
+      allOf:
+        - $ref: "#/components/schemas/DeliveryWindowInput"
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer }
+    StoreDeliveryRuleInput:
+      type: object
+      required: [collectionEnabled, deliveryEnabled, latitude, longitude, minimumOrderCents, baseDeliveryFeeCents, freeDeliveryThresholdCents, defaultRadiusMeters, windows]
+      properties:
+        collectionEnabled: { type: boolean }
+        deliveryEnabled: { type: boolean }
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        minimumOrderCents: { type: integer, minimum: 0, maximum: 10000000 }
+        baseDeliveryFeeCents: { type: integer, minimum: 0, maximum: 10000000 }
+        freeDeliveryThresholdCents: { type: ["integer", "null"], minimum: 0, maximum: 10000000 }
+        defaultRadiusMeters: { type: integer, minimum: 100, maximum: 500000 }
+        windows: { type: array, maxItems: 56, items: { $ref: "#/components/schemas/DeliveryWindowInput" } }
+    StoreDeliveryRuleRecord:
+      allOf:
+        - $ref: "#/components/schemas/StoreDeliveryRuleInput"
+        - type: object
+          required: [id, storeId, version, timezone, status, createdAt]
+          properties:
+            id: { type: integer }
+            storeId: { type: integer }
+            version: { type: integer }
+            timezone: { type: string, enum: [Africa/Johannesburg] }
+            status: { type: string, enum: [active, retired] }
+            createdAt: { type: string, format: date-time }
+    VendorStoreDeliveryRulesResponse:
+      type: object
+      required: [featureEnabled, settings, windows, legacySettings]
+      properties:
+        featureEnabled: { type: boolean, description: Feature flag and reviewed database migration are active }
+        settings: { oneOf: [{ $ref: "#/components/schemas/StoreDeliveryRuleRecord" }, { type: "null" }] }
+        windows: { type: array, items: { $ref: "#/components/schemas/DeliveryWindowRecord" } }
+        legacySettings:
+          type: object
+          required: [offersDelivery, offersCollection, deliveryFeeCents, deliveryRadiusKm]
+          properties:
+            offersDelivery: { type: boolean }
+            offersCollection: { type: boolean }
+            deliveryFeeCents: { type: integer }
+            deliveryRadiusKm: { type: ["integer", "null"] }
+    CartDeliveryQuoteVendor:
+      type: object
+      required: [storeId, storeName, status, message, deliveryAvailable, collectionAvailable, deliveryFeeCents, distanceMeters, radiusMeters, minimumOrderCents, freeDeliveryThresholdCents, ruleVersion, windowId, activeWindowEndsAt, nextOpenAt]
+      properties:
+        storeId: { type: integer }
+        storeName: { type: string }
+        status: { type: string, enum: [available, closed, outside_radius, below_minimum, not_offered, invalid_location, legacy] }
+        message: { type: string }
+        deliveryAvailable: { type: boolean }
+        collectionAvailable: { type: boolean }
+        deliveryFeeCents: { type: integer }
+        distanceMeters: { type: ["integer", "null"] }
+        radiusMeters: { type: ["integer", "null"] }
+        minimumOrderCents: { type: integer }
+        freeDeliveryThresholdCents: { type: ["integer", "null"] }
+        ruleVersion: { type: ["integer", "null"] }
+        windowId: { type: ["integer", "null"] }
+        activeWindowEndsAt: { type: ["string", "null"], format: date-time }
+        nextOpenAt: { type: ["string", "null"], format: date-time }
+    CartDeliveryQuoteResponse:
+      type: object
+      required: [vendors]
+      properties:
+        vendors: { type: array, items: { $ref: "#/components/schemas/CartDeliveryQuoteVendor" } }
     CheckoutInput:
       type: object
       required: [paymentMethod, checkoutKey]
@@ -1735,6 +1879,8 @@ components:
           type: object
           additionalProperties: { type: string, enum: [collection, delivery] }
         deliveryAddress: { type: string, maxLength: 300 }
+        deliveryLatitude: { type: number, minimum: -90, maximum: 90 }
+        deliveryLongitude: { type: number, minimum: -180, maximum: 180 }
         deliveryInstructions: { type: string, maxLength: 300 }
         batchWave: { type: string, maxLength: 80 }
     CheckoutResponse:

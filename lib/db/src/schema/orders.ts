@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, jsonb, pgEnum, pgTable, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, doublePrecision, index, integer, jsonb, pgEnum, pgTable, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { productsTable, storesTable } from "./catalog";
+import { storeDeliveryRuleVersionsTable, storeDeliveryWindowsTable } from "./delivery-rules";
 import { financialPolicyVersionsTable } from "./financial-policy";
 import { usersTable } from "./users";
 
@@ -59,6 +60,8 @@ export const ordersTable = pgTable("orders", {
   status: orderStatusEnum("status").notNull().default("pending_payment"),
   fulfilmentMethod: fulfilmentMethodEnum("fulfilment_method").notNull(),
   deliveryAddress: text("delivery_address"),
+  deliveryLatitude: doublePrecision("delivery_latitude"),
+  deliveryLongitude: doublePrecision("delivery_longitude"),
   deliveryInstructions: text("delivery_instructions"),
   batchWave: text("batch_wave"),
   pickupPin: text("pickup_pin"),
@@ -78,6 +81,9 @@ export const ordersTable = pgTable("orders", {
   index("orders_checkout_idx").on(t.checkoutId),
   check("orders_commission_snapshot_check", sql`(${t.commissionRateBps} IS NULL AND ${t.commissionCents} IS NULL) OR (${t.commissionRateBps} BETWEEN 0 AND 10000 AND ${t.commissionCents} BETWEEN 0 AND ${t.subtotalCents})`),
   check("orders_amounts_check", sql`${t.subtotalCents} >= 0 AND ${t.deliveryFeeCents} >= 0 AND ${t.totalCents} >= 0`),
+  check("orders_delivery_coordinates_check", sql`(${t.deliveryLatitude} IS NULL) = (${t.deliveryLongitude} IS NULL)
+    AND (${t.fulfilmentMethod} = 'delivery' OR (${t.deliveryLatitude} IS NULL AND ${t.deliveryLongitude} IS NULL))
+    AND (${t.deliveryLatitude} IS NULL OR (${t.deliveryLatitude} BETWEEN -90 AND 90 AND ${t.deliveryLongitude} BETWEEN -180 AND 180))`),
 ]);
 
 export const orderItemsTable = pgTable("order_items", {

@@ -22,6 +22,28 @@ export interface Category {
   productCount: number;
 }
 
+export type DeliveryScheduleSummaryStatus = typeof DeliveryScheduleSummaryStatus[keyof typeof DeliveryScheduleSummaryStatus];
+
+
+export const DeliveryScheduleSummaryStatus = {
+  available: 'available',
+  closed: 'closed',
+  not_offered: 'not_offered',
+  legacy: 'legacy',
+} as const;
+
+export interface DeliveryScheduleSummary {
+  status: DeliveryScheduleSummaryStatus;
+  /** @nullable */
+  radiusMeters: number | null;
+  feeCents: number;
+  minimumOrderCents: number;
+  /** @nullable */
+  activeWindowEndsAt: string | null;
+  /** @nullable */
+  nextOpenAt: string | null;
+}
+
 export interface Vendor {
   id: number;
   slug: string;
@@ -41,6 +63,7 @@ export interface Vendor {
   offersDelivery: boolean;
   offersCollection: boolean;
   deliveryFeeCents: number;
+  deliverySchedule: DeliveryScheduleSummary;
   productCount: number;
   /** Demonstration listing, not a real business */
   isSample: boolean;
@@ -908,6 +931,18 @@ export interface OrderRecord {
   fulfilmentMethod: OrderRecordFulfilmentMethod;
   /** @nullable */
   deliveryAddress: string | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  deliveryLatitude: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  deliveryLongitude: number | null;
   /** @nullable */
   deliveryInstructions: string | null;
   subtotalCents: number;
@@ -1009,6 +1044,172 @@ export interface CartResponse {
   directTransferDeliveryEnabled: boolean;
 }
 
+export interface DeliveryQuoteInput {
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+}
+
+export interface DeliveryWindowInput {
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  dayOfWeek: number;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  startLocalTime: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  endLocalTime: string;
+  deliveryAllowed: boolean;
+  /**
+     * @minimum 100
+     * @maximum 500000
+     * @nullable
+     */
+  radiusMeters: number | null;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     * @nullable
+     */
+  deliveryFeeOverrideCents: number | null;
+}
+
+export type DeliveryWindowRecord = DeliveryWindowInput & {
+  id: number;
+};
+
+export interface StoreDeliveryRuleInput {
+  collectionEnabled: boolean;
+  deliveryEnabled: boolean;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude: number | null;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  minimumOrderCents: number;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     */
+  baseDeliveryFeeCents: number;
+  /**
+     * @minimum 0
+     * @maximum 10000000
+     * @nullable
+     */
+  freeDeliveryThresholdCents: number | null;
+  /**
+     * @minimum 100
+     * @maximum 500000
+     */
+  defaultRadiusMeters: number;
+  /** @maxItems 56 */
+  windows: DeliveryWindowInput[];
+}
+
+export type StoreDeliveryRuleRecordTimezone = typeof StoreDeliveryRuleRecordTimezone[keyof typeof StoreDeliveryRuleRecordTimezone];
+
+
+export const StoreDeliveryRuleRecordTimezone = {
+  'Africa/Johannesburg': 'Africa/Johannesburg',
+} as const;
+
+export type StoreDeliveryRuleRecordStatus = typeof StoreDeliveryRuleRecordStatus[keyof typeof StoreDeliveryRuleRecordStatus];
+
+
+export const StoreDeliveryRuleRecordStatus = {
+  active: 'active',
+  retired: 'retired',
+} as const;
+
+export type StoreDeliveryRuleRecord = StoreDeliveryRuleInput & {
+  id: number;
+  storeId: number;
+  version: number;
+  timezone: StoreDeliveryRuleRecordTimezone;
+  status: StoreDeliveryRuleRecordStatus;
+  createdAt: string;
+};
+
+export type VendorStoreDeliveryRulesResponseLegacySettings = {
+  offersDelivery: boolean;
+  offersCollection: boolean;
+  deliveryFeeCents: number;
+  /** @nullable */
+  deliveryRadiusKm: number | null;
+};
+
+export interface VendorStoreDeliveryRulesResponse {
+  /** Feature flag and reviewed database migration are active */
+  featureEnabled: boolean;
+  settings: StoreDeliveryRuleRecord | null;
+  windows: DeliveryWindowRecord[];
+  legacySettings: VendorStoreDeliveryRulesResponseLegacySettings;
+}
+
+export type CartDeliveryQuoteVendorStatus = typeof CartDeliveryQuoteVendorStatus[keyof typeof CartDeliveryQuoteVendorStatus];
+
+
+export const CartDeliveryQuoteVendorStatus = {
+  available: 'available',
+  closed: 'closed',
+  outside_radius: 'outside_radius',
+  below_minimum: 'below_minimum',
+  not_offered: 'not_offered',
+  invalid_location: 'invalid_location',
+  legacy: 'legacy',
+} as const;
+
+export interface CartDeliveryQuoteVendor {
+  storeId: number;
+  storeName: string;
+  status: CartDeliveryQuoteVendorStatus;
+  message: string;
+  deliveryAvailable: boolean;
+  collectionAvailable: boolean;
+  deliveryFeeCents: number;
+  /** @nullable */
+  distanceMeters: number | null;
+  /** @nullable */
+  radiusMeters: number | null;
+  minimumOrderCents: number;
+  /** @nullable */
+  freeDeliveryThresholdCents: number | null;
+  /** @nullable */
+  ruleVersion: number | null;
+  /** @nullable */
+  windowId: number | null;
+  /** @nullable */
+  activeWindowEndsAt: string | null;
+  /** @nullable */
+  nextOpenAt: string | null;
+}
+
+export interface CartDeliveryQuoteResponse {
+  vendors: CartDeliveryQuoteVendor[];
+}
+
 export type CheckoutInputFulfilmentByStore = {[key: string]: 'collection' | 'delivery'};
 
 export interface CheckoutInput {
@@ -1017,6 +1218,16 @@ export interface CheckoutInput {
   fulfilmentByStore?: CheckoutInputFulfilmentByStore;
   /** @maxLength 300 */
   deliveryAddress?: string;
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  deliveryLatitude?: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  deliveryLongitude?: number;
   /** @maxLength 300 */
   deliveryInstructions?: string;
   /** @maxLength 80 */
