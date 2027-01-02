@@ -21,7 +21,7 @@ export function AdminOrdersPanel() {
       ) : !orders.data?.length ? (
         <p className="mt-3 text-muted-foreground">No orders placed yet.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-border bg-card">
+        <div className="table-scroll mt-3 rounded-2xl border border-border bg-card" role="region" aria-label="Orders table" tabIndex={0}>
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-secondary/50">
               <tr>

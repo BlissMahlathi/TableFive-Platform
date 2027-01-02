@@ -32,7 +32,7 @@ function SearchForm() {
     <form
       onSubmit={submit}
       role="search"
-      className="flex items-center rounded-full border-2 border-ink bg-card p-1.5 pl-5 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-tangerine"
+      className="flex w-full min-w-0 items-center rounded-full border-2 border-ink bg-card p-1.5 pl-4 sm:pl-5 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-tangerine"
     >
       <label htmlFor="home-search" className="sr-only">
         Search for food or vendors
@@ -47,7 +47,7 @@ function SearchForm() {
         className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
         data-testid="input-search"
       />
-      <button type="submit" className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground" data-testid="button-search">
+      <button type="submit" className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-3 font-semibold text-primary-foreground sm:px-5" data-testid="button-search">
         <Search className="size-4" aria-hidden="true" />
         Search
       </button>
@@ -269,14 +269,14 @@ export default function HomePage() {
     <>
       <section className="overflow-x-clip">
         <div className="shell grid items-center gap-7 pt-7 md:pt-12 lg:grid-cols-[1fr_1.12fr] lg:gap-14">
-          <div>
+          <div className="min-w-0">
             <h1 className="text-[clamp(2.9rem,12.5vw,6.25rem)] font-extrabold leading-[0.88] tracking-[-0.035em] lg:text-[clamp(4rem,6.7vw,6.25rem)]">
               Give the table a turn.
             </h1>
             <p className="mb-6 mt-4 max-w-md text-lg leading-snug text-muted-foreground md:mt-6 md:text-xl">
               Independent food vendors, real plates, prices like you would pay at the counter.
             </p>
-            <div className="max-w-lg">
+            <div className="w-full min-w-0 max-w-lg">
               <SearchForm />
             </div>
           </div>

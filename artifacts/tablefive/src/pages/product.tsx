@@ -193,7 +193,7 @@ function Builder({ detail }: { detail: ProductDetail }) {
         ) : null}
       </div>
 
-      <div className="px-5 pt-9 md:mx-auto md:max-w-2xl lg:mx-0 lg:max-w-none lg:px-0 lg:pt-0">
+      <div className="px-4 pb-64 pt-9 sm:px-5 md:mx-auto md:max-w-2xl lg:mx-0 lg:max-w-none lg:px-0 lg:pb-0 lg:pt-0">
         <h1 className="text-4xl font-extrabold leading-[0.95] tracking-tight md:text-6xl" data-testid="text-product-name">
           {p.name}
         </h1>
@@ -269,7 +269,7 @@ function Builder({ detail }: { detail: ProductDetail }) {
           />
         </section>
 
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-card px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:sticky lg:bottom-4 lg:mt-10 lg:rounded-[1.75rem] lg:border-2 lg:p-4" role="region" aria-label="Your meal">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-card px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:px-4 lg:sticky lg:bottom-4 lg:mt-10 lg:rounded-[1.75rem] lg:border-2 lg:p-4" role="region" aria-label="Your meal">
           {missing.length ? (
             <p className="mb-2 flex flex-wrap items-center gap-x-2 text-sm" data-testid="status-missing-selections">
               <span className="font-semibold">Still to choose:</span>

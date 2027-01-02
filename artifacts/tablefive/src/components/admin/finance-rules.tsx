@@ -32,7 +32,7 @@ export function AdminFinanceRules() {
   };
   const addPartner = (event: FormEvent) => { event.preventDefault(); if (!partnerName.trim()) return; createPartner.mutate({ data: { name: partnerName.trim() } }, { onSuccess: () => { refresh(); setPartnerName(""); } }); };
   return <section className="mt-12 space-y-8" aria-label="Commercial rules">
-    <div className="flex items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Commercial guardrails</p><h2 className="mt-2 text-3xl font-extrabold">Rules before money moves</h2></div><span className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold">Payout activation disabled</span></div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Commercial guardrails</p><h2 className="mt-2 text-2xl font-extrabold sm:text-3xl">Rules before money moves</h2></div><span className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold">Payout activation disabled</span></div>
     <div className="grid gap-6 lg:grid-cols-[.85fr_1.15fr]">
       <form onSubmit={savePolicy} className="rounded-3xl border border-border bg-card p-5 md:p-6">
         <h3 className="text-xl font-bold">Draft commission policy</h3><p className="mt-1 text-sm text-muted-foreground">Leave the rate blank when no rate has been agreed. A draft does not change payouts.</p>

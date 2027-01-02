@@ -24,7 +24,7 @@ function Header() {
   ];
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background">
-      <div className="shell flex h-16 items-center gap-3 md:h-18 md:gap-8">
+      <div className="shell flex min-h-16 items-center gap-2 py-1 md:h-18 md:gap-8">
         <Logo className="shrink-0" />
         <nav aria-label="Main" className="ml-auto hidden items-center gap-7 md:flex">
           {nav.map((n) => (
@@ -42,7 +42,7 @@ function Header() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-1.5 sm:gap-2 md:ml-0">
+        <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-1 sm:gap-2 md:ml-0">
           {!isLoaded ? null : isSignedIn ? (
             <>
               <NotificationsBell />
@@ -100,7 +100,7 @@ function BottomNav() {
   return (
     <nav
       aria-label="Quick links"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_18px_hsl(var(--ink)/0.06)] md:hidden"
     >
       {items.map(({ href, label, icon: Icon }) => {
         const active = isActive(href);
@@ -109,7 +109,7 @@ function BottomNav() {
             key={label}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={cn("flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground", active && "text-ink")}
+            className={cn("flex min-h-16 flex-col items-center justify-center gap-1 px-1 pb-1 text-xs font-medium text-muted-foreground", active && "text-ink")}
             data-testid={`link-tab-${label.toLowerCase().replace(" ", "-")}`}
           >
             <span className={cn("grid h-7 w-12 place-items-center rounded-full", active && "bg-saffron/45")}>
@@ -153,7 +153,7 @@ export function Layout({ children }: { children: ReactNode }) {
   if (/^\/sign-(in|up)/.test(location)) return <>{children}</>;
   const isProduct = location.startsWith("/products/");
   return (
-    <div className="flex min-h-mvh flex-col">
+    <div className="flex min-h-[100dvh] flex-col">
       <a href="#main" className="sr-only z-50 rounded-full bg-ink px-5 py-3 text-background focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to content
       </a>

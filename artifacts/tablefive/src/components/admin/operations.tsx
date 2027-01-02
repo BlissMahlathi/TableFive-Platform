@@ -64,7 +64,7 @@ export function AdminStoresPanel() {
       ) : !stores.data?.length ? (
         <p className="mt-3 text-muted-foreground">No stores yet.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-border bg-card">
+        <div className="table-scroll mt-3 rounded-2xl border border-border bg-card" role="region" aria-label="Stores table" tabIndex={0}>
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-secondary/50">
               <tr>
@@ -193,7 +193,7 @@ export function AdminProductsPanel() {
       ) : !products.data?.length ? (
         <p className="mt-3 text-muted-foreground">No products yet.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-border bg-card">
+        <div className="table-scroll mt-3 rounded-2xl border border-border bg-card" role="region" aria-label="Product moderation table" tabIndex={0}>
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-secondary/50">
               <tr>
