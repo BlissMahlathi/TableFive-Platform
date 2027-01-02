@@ -19,6 +19,14 @@ export function vendorPayoutOperationsEnabled(): boolean {
   return southAfricanSettlementApproved && providerRefundReconciliationReady;
 }
 
+/** Active stores may be browsed and have items placed in a cart while payment is set up. */
+export function storeCanAcceptMarketplaceOrders(store: {
+  status: string;
+  setupStatus: string;
+}): boolean {
+  return store.status === "approved" && store.setupStatus === "active";
+}
+
 export function normalizeBankAccountSubmission(raw: unknown): BankAccountSubmission | string {
   if (!raw || typeof raw !== "object") return "Enter your banking details";
   const body = raw as Record<string, unknown>;
@@ -64,8 +72,7 @@ export function vendorCanSell(store: {
   status: string;
   setupStatus: string;
 }, payout?: { status: string; providerReference: string } | null): boolean {
-  return store.status === "approved"
-    && store.setupStatus === "active"
+  return storeCanAcceptMarketplaceOrders(store)
     && vendorPayoutOperationsEnabled()
     && payout?.status === "verified"
     && payout.providerReference.startsWith("ACCT_");

@@ -4,6 +4,8 @@ export * from "./audit";
 export * from "./vendor-applications";
 export * from "./vendor-documents";
 export * from "./vendor-onboarding";
+export * from "./vendor-direct-transfer-accounts";
+export * from "./vendor-order-transfers";
 export * from "./financial-policy";
 export * from "./refunds";
 export * from "./cart";

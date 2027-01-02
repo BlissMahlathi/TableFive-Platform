@@ -21,7 +21,7 @@ export const orderStatusEnum = pgEnum("order_status", [
 
 export const fulfilmentMethodEnum = pgEnum("fulfilment_method", ["collection", "delivery"]);
 
-export const paymentMethodEnum = pgEnum("payment_method", ["online", "pay_on_delivery"]);
+export const paymentMethodEnum = pgEnum("payment_method", ["online", "pay_on_delivery", "bank_transfer"]);
 
 export const checkoutStatusEnum = pgEnum("checkout_status", ["pending", "paid", "cancelled"]);
 

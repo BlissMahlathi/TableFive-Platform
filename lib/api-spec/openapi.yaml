@@ -564,6 +564,164 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/VendorPayoutAccount" }
+  /vendor/direct-transfer-account:
+    get:
+      operationId: getVendorDirectTransferAccount
+      tags: [vendor]
+      responses:
+        "200":
+          description: The signed-in vendor's manual transfer setup state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorDirectTransferAccountState" }
+        "403": { description: Approved vendor access required }
+    put:
+      operationId: saveVendorDirectTransferAccount
+      tags: [vendor]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DirectTransferAccountInput" }
+      responses:
+        "200":
+          description: Submitted bank transfer instructions awaiting administrator review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorDirectTransferAccountState" }
+        "400": { description: "Invalid bank transfer details", content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+        "409": { description: "Details cannot change while transfers are pending", content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+        "503": { description: Manual bank transfer setup is not enabled }
+  /admin/vendor-direct-transfer-accounts:
+    get:
+      operationId: listAdminVendorDirectTransferAccounts
+      tags: [admin]
+      responses:
+        "200":
+          description: Vendor bank transfer details for administrator review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminDirectTransferAccountList" }
+        "403": { description: Administrator access required }
+  /admin/vendor-direct-transfer-accounts/{storeId}:
+    patch:
+      operationId: reviewVendorDirectTransferAccount
+      tags: [admin]
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DirectTransferAccountDecision" }
+      responses:
+        "200":
+          description: Updated vendor transfer account review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VendorDirectTransferAccount" }
+        "400": { description: "Invalid review decision", content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+        "404": { description: Transfer account not found }
+        "409": { description: Account is not awaiting review }
+  /cart:
+    get:
+      operationId: getCart
+      tags: [marketplace]
+      responses:
+        "200":
+          description: Signed-in customer's cart and direct transfer readiness by vendor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CartResponse" }
+        "401": { description: Sign-in required }
+  /checkout:
+    post:
+      operationId: createCheckout
+      tags: [marketplace]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckoutInput" }
+      responses:
+        "201":
+          description: Orders created; manual bank-transfer instructions are returned only to the customer who placed the checkout
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckoutResponse" }
+        "400": { description: "Invalid checkout", content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+        "409": { description: "Store, delivery, or inventory is not ready for this checkout", content: { application/json: { schema: { $ref: "#/components/schemas/ApiErrorBody" } } } }
+        "503": { description: Selected payment method is not configured }
+  /orders:
+    get:
+      operationId: listCustomerOrders
+      tags: [account]
+      responses:
+        "200":
+          description: Signed-in customer's order history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/OrderRecord" }
+  /orders/{orderId}:
+    get:
+      operationId: getCustomerOrder
+      tags: [account]
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Customer-owned order ticket and pending transfer instructions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderRecord" }
+        "404": { description: Order not found }
+  /vendor/orders:
+    get:
+      operationId: listVendorOrders
+      tags: [vendor]
+      responses:
+        "200":
+          description: Orders for the signed-in vendor's own store
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/OrderRecord" }
+  /vendor/orders/{orderId}/status:
+    patch:
+      operationId: updateVendorOrderStatus
+      tags: [vendor]
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VendorOrderStatusInput" }
+      responses:
+        "200":
+          description: Updated vendor-owned order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderRecord" }
+        "409": { description: Invalid order transition }
+  /vendor/orders/{orderId}/direct-transfer/confirm:
+    post:
+      operationId: confirmVendorDirectTransfer
+      tags: [vendor]
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Vendor-attested receipt recorded once for the vendor's own order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderRecord" }
+        "404": { description: Order not found }
+        "409": { description: Transfer is not awaiting confirmation }
+        "503": { description: Manual bank transfer setup is not enabled }
   /admin/financial-policies:
     get:
       operationId: listFinancialPolicies
@@ -1378,6 +1536,223 @@ components:
         settlementReady: { type: boolean }
         missingDocuments: { type: array, items: { type: string } }
         checklist: { oneOf: [{ $ref: "#/components/schemas/VendorOnboardingChecklist" }, { type: "null" }] }
+    PaymentMethod:
+      type: string
+      enum: [online, pay_on_delivery, bank_transfer]
+    DirectTransferAccountStatus:
+      type: string
+      enum: [pending_review, approved, action_required]
+    DirectTransferAccountInput:
+      type: object
+      required: [bankName, accountHolderName, accountNumber, accountType]
+      properties:
+        bankName: { type: string, minLength: 2, maxLength: 100 }
+        accountHolderName: { type: string, minLength: 2, maxLength: 120 }
+        accountNumber: { type: string, pattern: '^[0-9 ]{6,24}$' }
+        accountType: { type: string, enum: [personal, business] }
+        branchCode: { type: string, maxLength: 8, pattern: '^([0-9]{1,8})?$' }
+    VendorDirectTransferAccount:
+      type: object
+      required: [id, storeId, storeName, bankName, accountHolderName, accountNumber, accountType, branchCode, status, reviewMessage, reviewedAt, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        storeId: { type: integer }
+        storeName: { type: string }
+        bankName: { type: string }
+        accountHolderName: { type: string }
+        accountNumber: { type: string }
+        accountType: { type: string, enum: [personal, business] }
+        branchCode: { type: ["string", "null"] }
+        status: { $ref: "#/components/schemas/DirectTransferAccountStatus" }
+        reviewMessage: { type: ["string", "null"] }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    VendorDirectTransferAccountState:
+      type: object
+      required: [enabled, account]
+      properties:
+        enabled: { type: boolean }
+        account: { oneOf: [{ $ref: "#/components/schemas/VendorDirectTransferAccount" }, { type: "null" }] }
+    AdminDirectTransferAccountList:
+      type: object
+      required: [enabled, accounts]
+      properties:
+        enabled: { type: boolean }
+        accounts:
+          type: array
+          items: { $ref: "#/components/schemas/VendorDirectTransferAccount" }
+    DirectTransferAccountDecision:
+      type: object
+      required: [status, reviewMessage]
+      properties:
+        status: { type: string, enum: [approved, action_required] }
+        reviewMessage: { type: ["string", "null"], maxLength: 1000 }
+    DirectTransferInstruction:
+      type: object
+      required: [bankName, accountHolderName, accountNumber, accountType, branchCode]
+      properties:
+        bankName: { type: string }
+        accountHolderName: { type: string }
+        accountNumber: { type: string }
+        accountType: { type: string, enum: [personal, business] }
+        branchCode: { type: ["string", "null"] }
+    VendorOrderTransfer:
+      type: object
+      required: [reference, amountCents, status, confirmedAt, cancellationReason, instructions]
+      properties:
+        reference: { type: string }
+        amountCents: { type: integer, minimum: 1 }
+        status: { type: string, enum: [pending, confirmed, cancelled] }
+        confirmedAt: { type: ["string", "null"], format: date-time }
+        cancellationReason: { type: ["string", "null"] }
+        instructions: { oneOf: [{ $ref: "#/components/schemas/DirectTransferInstruction" }, { type: "null" }] }
+    OrderItemRecord:
+      type: object
+      required: [id, productId, productName, unitPriceCents, extrasCents, quantity, lineTotalCents, instructions, modifiers]
+      properties:
+        id: { type: integer }
+        productId: { type: ["integer", "null"] }
+        productName: { type: string }
+        unitPriceCents: { type: integer }
+        extrasCents: { type: integer }
+        quantity: { type: integer }
+        lineTotalCents: { type: integer }
+        instructions: { type: ["string", "null"] }
+        modifiers:
+          type: array
+          items:
+            type: object
+            required: [id, orderItemId, groupName, optionName, priceDeltaCents]
+            properties:
+              id: { type: integer }
+              orderItemId: { type: integer }
+              groupName: { type: string }
+              optionName: { type: string }
+              priceDeltaCents: { type: integer }
+    OrderHistoryRecord:
+      type: object
+      required: [id, orderId, status, note, actorUserId, createdAt]
+      properties:
+        id: { type: integer }
+        orderId: { type: integer }
+        status: { type: string }
+        note: { type: ["string", "null"] }
+        actorUserId: { type: ["string", "null"], format: uuid }
+        createdAt: { type: string, format: date-time }
+    OrderRecord:
+      type: object
+      required: [id, orderNumber, checkoutId, paymentMethod, batchWave, pickupPin, runnerName, runnerPhone, storeId, storeName, storeSlug, status, fulfilmentMethod, deliveryAddress, deliveryInstructions, subtotalCents, commissionRateBps, commissionCents, deliveryFeeCents, totalCents, createdAt, updatedAt, items, history, allowedNextStatuses, bankTransfer]
+      properties:
+        id: { type: integer }
+        orderNumber: { type: string }
+        checkoutId: { type: integer }
+        paymentMethod: { $ref: "#/components/schemas/PaymentMethod" }
+        batchWave: { type: ["string", "null"] }
+        pickupPin: { type: ["string", "null"] }
+        runnerName: { type: ["string", "null"] }
+        runnerPhone: { type: ["string", "null"] }
+        storeId: { type: integer }
+        storeName: { type: string }
+        storeSlug: { type: string }
+        status: { type: string }
+        fulfilmentMethod: { type: string, enum: [collection, delivery] }
+        deliveryAddress: { type: ["string", "null"] }
+        deliveryInstructions: { type: ["string", "null"] }
+        subtotalCents: { type: integer }
+        commissionRateBps: { type: ["integer", "null"] }
+        commissionCents: { type: ["integer", "null"] }
+        deliveryFeeCents: { type: integer }
+        totalCents: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        items: { type: array, items: { $ref: "#/components/schemas/OrderItemRecord" } }
+        history: { type: array, items: { $ref: "#/components/schemas/OrderHistoryRecord" } }
+        allowedNextStatuses: { type: array, items: { type: string } }
+        bankTransfer: { oneOf: [{ $ref: "#/components/schemas/VendorOrderTransfer" }, { type: "null" }] }
+    VendorOrderStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [received, accepted, preparing, ready_for_collection, awaiting_delivery, out_for_delivery, delivered, completed, cancelled] }
+        note: { type: string, maxLength: 500 }
+        runnerName: { type: string, maxLength: 80 }
+        runnerPhone: { type: string, maxLength: 30 }
+    CartItemRecord:
+      type: object
+      required: [id, storeId, storeName, storeSlug, offersDelivery, offersCollection, deliveryFeeCents, productId, productName, imageUrl, unitPriceCents, extrasCents, quantity, lineTotalCents, instructions, isAvailable, modifiers]
+      properties:
+        id: { type: integer }
+        storeId: { type: integer }
+        storeName: { type: string }
+        storeSlug: { type: string }
+        offersDelivery: { type: boolean }
+        offersCollection: { type: boolean }
+        deliveryFeeCents: { type: integer }
+        productId: { type: integer }
+        productName: { type: string }
+        imageUrl: { type: ["string", "null"] }
+        unitPriceCents: { type: integer }
+        extrasCents: { type: integer }
+        quantity: { type: integer }
+        lineTotalCents: { type: integer }
+        instructions: { type: ["string", "null"] }
+        isAvailable: { type: boolean }
+        modifiers: { type: array, items: { type: object } }
+    CartVendorRecord:
+      type: object
+      required: [storeId, storeName, storeSlug, offersDelivery, offersCollection, deliveryFeeCents, subtotalCents, itemCount, directTransferStatus, directTransferReady, items]
+      properties:
+        storeId: { type: integer }
+        storeName: { type: string }
+        storeSlug: { type: string }
+        offersDelivery: { type: boolean }
+        offersCollection: { type: boolean }
+        deliveryFeeCents: { type: integer }
+        subtotalCents: { type: integer }
+        itemCount: { type: integer }
+        directTransferStatus: { type: string, enum: [disabled, not_configured, pending_review, approved, action_required] }
+        directTransferReady: { type: boolean }
+        items: { type: array, items: { $ref: "#/components/schemas/CartItemRecord" } }
+    CartResponse:
+      type: object
+      required: [items, vendors, itemCount, subtotalCents, directTransferEnabled]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CartItemRecord" } }
+        vendors: { type: array, items: { $ref: "#/components/schemas/CartVendorRecord" } }
+        itemCount: { type: integer }
+        subtotalCents: { type: integer }
+        directTransferEnabled: { type: boolean }
+    CheckoutInput:
+      type: object
+      required: [paymentMethod, checkoutKey]
+      properties:
+        paymentMethod: { $ref: "#/components/schemas/PaymentMethod" }
+        checkoutKey: { type: string, format: uuid }
+        fulfilmentByStore:
+          type: object
+          additionalProperties: { type: string, enum: [collection, delivery] }
+        deliveryAddress: { type: string, maxLength: 300 }
+        deliveryInstructions: { type: string, maxLength: 300 }
+        batchWave: { type: string, maxLength: 80 }
+    CheckoutResponse:
+      type: object
+      required: [checkout, orders, paymentMethod]
+      properties:
+        checkout:
+          type: object
+          required: [id, reference, paymentMethod, status, subtotalCents, deliveryFeeCents, totalCents, currency]
+          properties:
+            id: { type: integer }
+            reference: { type: string }
+            paymentMethod: { $ref: "#/components/schemas/PaymentMethod" }
+            status: { type: string, enum: [pending, paid, cancelled] }
+            subtotalCents: { type: integer }
+            deliveryFeeCents: { type: integer }
+            totalCents: { type: integer }
+            currency: { type: string }
+        orders: { type: array, items: { $ref: "#/components/schemas/OrderRecord" } }
+        paymentMethod: { $ref: "#/components/schemas/PaymentMethod" }
     VendorDocumentStatus:
       type: string
       enum: [pending, accepted, rejected]
