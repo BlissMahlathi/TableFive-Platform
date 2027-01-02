@@ -3,7 +3,7 @@ name: TableFive service setup
 description: User-confirmed storage and transactional-email providers for TableFive.
 ---
 
-TableFive uses Cloudflare for file storage. Resend is already configured on Vercel.
+TableFive uses Cloudflare R2 for file storage; do not use Supabase Storage. Resend is already configured on Vercel.
 
 **Why:** The user supplied these project setup details and asked that they be used later.
 
